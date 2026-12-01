@@ -1424,7 +1424,7 @@ public static class BuildCastle
         if (!isPlayer) cust.Randomize(new System.Random(displayName.GetHashCode()), 0.65f);
         var camTarget = new GameObject("CamTarget").transform; camTarget.SetParent(root.transform); camTarget.position = pos + Vector3.up * 1.2f;
 
-        var tm = Candy.NameTag(root.transform, isPlayer ? "You" : displayName, Color.white, new Vector3(0, 2.75f, 0));
+        var tm = Candy.NameTag(root.transform, isPlayer ? "You" : displayName, Color.white, new Vector3(0, 2.65f, 0), 4f);
 
         var ch = root.AddComponent<Character>();
         ch.displayName = displayName; ch.color = color; ch.isPlayer = isPlayer;

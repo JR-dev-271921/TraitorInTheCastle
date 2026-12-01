@@ -27,6 +27,8 @@ public class CosmeticLibrary : ScriptableObject
         public string id;                // e.g. "Helmet_Horns"
         public string displayName;       // e.g. "Horns"
         public CosmeticSlot slot;
+        [Tooltip("Not offered in random outfits / wardrobe (e.g. the guards' pike).")]
+        public bool hidden;
         public List<Part> parts = new List<Part>();
     }
 
@@ -42,7 +44,7 @@ public class CosmeticLibrary : ScriptableObject
     public List<Cosmetic> InSlot(CosmeticSlot slot)
     {
         var list = new List<Cosmetic>();
-        foreach (var c in cosmetics) if (c.slot == slot) list.Add(c);
+        foreach (var c in cosmetics) if (c.slot == slot && !c.hidden) list.Add(c);
         return list;
     }
 }

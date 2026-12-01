@@ -14,6 +14,12 @@ TextureImporter:
   - first:
       213: 1932321895275581534
     second: Cloud
+  - first:
+      213: -1449833606742628406
+    second: Splat
+  - first:
+      213: -3080730005209151990
+    second: icon_copy
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -363,6 +369,28 @@ TextureImporter:
       bones: []
       spriteID: 0d087535a24919c60800000000000000
       internalID: 7823196937227043024
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Splat
+      rect:
+        serializedVersion: 2
+        x: 744
+        y: 168
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ac7aea6240821ebe0800000000000000
+      internalID: -1449833606742628406
       vertices: []
       indices: 
       edges: []
@@ -1006,10 +1034,32 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: icon_home
+      name: icon_copy
       rect:
         serializedVersion: 2
         x: 512
+        y: 720
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a060f96f16c0f35d0800000000000000
+      internalID: -3080730005209151990
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: icon_home
+      rect:
+        serializedVersion: 2
+        x: 640
         y: 720
         width: 128
         height: 128
@@ -1031,7 +1081,7 @@ TextureImporter:
       name: icon_trophy
       rect:
         serializedVersion: 2
-        x: 640
+        x: 768
         y: 720
         width: 128
         height: 128
@@ -1053,7 +1103,7 @@ TextureImporter:
       name: icon_vote
       rect:
         serializedVersion: 2
-        x: 768
+        x: 896
         y: 720
         width: 128
         height: 128
@@ -1075,8 +1125,8 @@ TextureImporter:
       name: icon_hand
       rect:
         serializedVersion: 2
-        x: 896
-        y: 720
+        x: 0
+        y: 848
         width: 128
         height: 128
       alignment: 0
@@ -1118,6 +1168,7 @@ TextureImporter:
       RR16: -2969425129656389053
       RRFill: 8481424354123343530
       Ribbon: 1330517946937108970
+      Splat: -1449833606742628406
       icon_back: -965169538180240701
       icon_bag: 5386886006037257603
       icon_bell: 6570689607123609035
@@ -1127,6 +1178,7 @@ TextureImporter:
       icon_check: -8387204275070072298
       icon_clock: -8942939682057505736
       icon_coin: -2668368429839821216
+      icon_copy: -3080730005209151990
       icon_crown: 7902572523493727534
       icon_dagger: -8477222195561343902
       icon_eye: 4738114701985593178

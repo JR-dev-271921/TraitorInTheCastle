@@ -64,7 +64,8 @@ public class KnightImportPostprocessor : AssetPostprocessor
         {
             int bar = c.name.LastIndexOf('|');
             if (bar >= 0) c.name = c.name.Substring(bar + 1);
-            c.loopTime = true;
+            // one-shot clips: attack and the three deaths; everything else loops
+            c.loopTime = !(c.name == "Attack" || c.name.StartsWith("Death"));
             c.loopPose = false;
             c.lockRootRotation = c.lockRootHeightY = c.lockRootPositionXZ = false;
         }

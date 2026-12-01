@@ -2,14 +2,21 @@ using UnityEngine;
 
 /// <summary>
 /// Picks the Sallet Knight's animation state from what its Character is doing (walking, chores, knocked
-/// out) or from an explicit override set by the game (meeting wave, banished tremble, win/lose cheer).
-/// Works without a Character too (Home / Lobby display knights): then it plays <see cref="idleState"/>.
-/// States are plain Animator states named after the clips; we crossfade by name (no parameters).
+/// out) or from an explicit override set by the game (meeting wave, banished tremble, win/lose cheer, attack).
+/// Works without a Character too (Home / Lobby knights): walks when moved, otherwise plays <see cref="idleState"/>.
+/// A knock-out plays one of three one-shot deaths (fall back, spin, flop face-down) and then the matching
+/// lying loop with the cartoon stars. States are plain Animator states named after the clips (crossfade by name).
 /// </summary>
 public class KnightAnimator : MonoBehaviour
 {
     public const string Idle = "Idle", Walk = "Walk", Run = "Run", DoTask = "DoTask", KnockedOut = "KnockedOut",
-        Wave = "Wave", Cheer = "Cheer", Tremble = "Tremble", SitOnThrone = "SitOnThrone";
+        KnockedOutFront = "KnockedOutFront", Wave = "Wave", Cheer = "Cheer", Tremble = "Tremble",
+        SitOnThrone = "SitOnThrone", Attack = "Attack", DeathBack = "DeathBack", DeathSpin = "DeathSpin", DeathFlop = "DeathFlop";
+
+    static readonly string[] Deaths = { DeathBack, DeathSpin, DeathFlop };
+    static readonly float[] DeathLength = { 28 / 24f, 36 / 24f, 30 / 24f };
+    /// <summary>Length of the Attack clip; the blow lands about 0.42 s in.</summary>
+    public const float AttackLength = 20 / 24f, AttackHit = 0.42f;
 
     public Animator animator;
     public GameObject stars;
@@ -24,8 +31,11 @@ public class KnightAnimator : MonoBehaviour
     string current;
     string overrideState;
     float overrideUntil;
+    int deathVariant = -1;
+    float deathEnd;
 
     public string Current => current;
+    public bool IsDead => deathVariant >= 0;
 
     void Awake()
     {
@@ -40,7 +50,7 @@ public class KnightAnimator : MonoBehaviour
         lastPos = transform.position;
         current = null;
         // Desynchronise identical knights standing side by side.
-        if (animator) animator.Play(idleState, 0, Random.value);
+        if (animator && deathVariant < 0) animator.Play(idleState, 0, Random.value);
     }
 
     /// <summary>Play a state for a while (or until cleared if seconds &lt;= 0), ignoring the automatic choice.</summary>
@@ -51,6 +61,25 @@ public class KnightAnimator : MonoBehaviour
     }
 
     public void ClearOverride() => overrideState = null;
+
+    /// <summary>Knocked out: one of the death animations (random if variant &lt; 0), then lying with stars.</summary>
+    public void Die(int variant = -1)
+    {
+        if (deathVariant >= 0) return;
+        deathVariant = variant >= 0 ? variant % Deaths.Length : Random.Range(0, Deaths.Length);
+        deathEnd = Time.time + DeathLength[deathVariant];
+        overrideState = null;
+    }
+
+    /// <summary>Back on its feet (lobby reset).</summary>
+    public void Revive()
+    {
+        deathVariant = -1;
+        overrideState = null;
+        current = null;
+        if (stars) stars.SetActive(false);
+        if (animator) animator.Play(idleState, 0, Random.value);
+    }
 
     void Update()
     {
@@ -63,15 +92,17 @@ public class KnightAnimator : MonoBehaviour
         if (d.magnitude > 2f) inst = 0f;                     // teleport (meeting, passage)
         speed = Mathf.Lerp(speed, inst, 1f - Mathf.Exp(-12f * dt));
 
+        if (character != null && !character.IsAlive && deathVariant < 0 && !character.Ejected) Die();
+
         string want;
         float animSpeed = 1f;
-        if (overrideState != null && Time.time < overrideUntil) want = overrideState;
+        if (deathVariant >= 0)
+            want = Time.time < deathEnd ? Deaths[deathVariant] : (deathVariant == 2 ? KnockedOutFront : KnockedOut);
+        else if (overrideState != null && Time.time < overrideUntil) want = overrideState;
         else
         {
             overrideState = null;
-            if (character == null) want = idleState;
-            else if (!character.IsAlive) want = KnockedOut;
-            else if (character.Working) want = DoTask;
+            if (character != null && character.Working) want = DoTask;
             else if (speed > 0.35f)
             {
                 bool run = speed > runSpeed;
@@ -83,9 +114,12 @@ public class KnightAnimator : MonoBehaviour
         animator.speed = animSpeed;
         if (want != current)
         {
-            animator.CrossFadeInFixedTime(want, current == null ? 0f : crossFade);
+            bool oneShot = want == Attack || System.Array.IndexOf(Deaths, want) >= 0;
+            if (oneShot) animator.CrossFadeInFixedTime(want, 0.06f, 0, 0f);
+            else animator.CrossFadeInFixedTime(want, current == null ? 0f : crossFade);
             current = want;
         }
-        if (stars && stars.activeSelf != (want == KnockedOut)) stars.SetActive(want == KnockedOut);
+        bool lying = want == KnockedOut || want == KnockedOutFront;
+        if (stars && stars.activeSelf != lying) stars.SetActive(lying);
     }
 }

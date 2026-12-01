@@ -125,6 +125,11 @@ public static class BuildUIAssets
         });
         Shape("GlossRound", 344, 168, 128, 64, 0, p => ((p - new Vector2(64, 0)) / new Vector2(1f, 0.95f)).magnitude - 62,
             Vector4.zero, (p, a) => new Color(1, 1, 1, a * Mathf.Lerp(0.15f, 0.6f, p.y / 64f)));
+        // cartoon blood splat (white, tinted red in game): blob + droplets
+        Shape("Splat", 744, 168, 128, 128, 0, p => Mathf.Min(Mathf.Min(
+                (p - new Vector2(64, 64)).magnitude - (34 + 7 * Mathf.Sin(Mathf.Atan2(p.y - 64, p.x - 64) * 5f)),
+                (p - new Vector2(112, 86)).magnitude - 9), Mathf.Min((p - new Vector2(22, 30)).magnitude - 7,
+                Mathf.Min((p - new Vector2(100, 24)).magnitude - 6, (p - new Vector2(24, 104)).magnitude - 8))), Vector4.zero);
         // cartoon cloud (white, navy outline) for the Home sky
         Shape("Cloud", 480, 168, 256, 128, 0, p => Mathf.Min(Mathf.Min((p - new Vector2(80, 52)).magnitude - 42, (p - new Vector2(136, 70)).magnitude - 52),
             Mathf.Min((p - new Vector2(190, 50)).magnitude - 38, SdRoundBox(p, new Vector2(128, 34), new Vector2(110, 26), 24))) + 7f, Vector4.zero,
@@ -309,6 +314,7 @@ public static class BuildUIAssets
         d["helmet_fill"] = new[] { new L(Union(Sub(Circ(64, 58, 40), Box(64, 22, 60, 36)), Round(Poly(12, 62, 116, 62, 108, 48, 20, 48), 3)), white),
             new L(Box(64, 82, 5, 16, 3), Hex("ffffff")) };
         d["helmet_face"] = new[] { new L(Box(64, 36, 34, 11, 4), navy), new L(Sub(Circ(50, 41, 7), Box(50, 48, 8, 7)), goldL), new L(Sub(Circ(78, 41, 7), Box(78, 48, 8, 7)), goldL) };
+        d["copy"] = new[] { new L(Box(54, 72, 28, 32, 8), white), new L(Box(78, 54, 28, 32, 8), white), new L(Box(78, 54, 18, 22, 4), Hex("dfe6f5")) };
         d["home"] = new[] { new L(Round(Poly(16, 64, 64, 108, 112, 64, 98, 64, 98, 20, 30, 20, 30, 64), 4), white), new L(Box(64, 32, 12, 14, 4), gold) };
         d["trophy"] = new[] { new L(Union(Round(Poly(34, 104, 94, 104, 88, 62, 64, 48, 40, 62), 6), Box(64, 34, 8, 16), Box(64, 18, 26, 8, 3),
             Sub(Circ(30, 84, 16), Circ(30, 84, 8)), Sub(Circ(98, 84, 16), Circ(98, 84, 8))), gold) };

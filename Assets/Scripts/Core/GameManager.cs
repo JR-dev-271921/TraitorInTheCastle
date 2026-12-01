@@ -83,6 +83,9 @@ public class GameManager : MonoBehaviour
     {
         I = this;
         // Host rules from the Lobby.
+        float speedK = MatchSettings.KnightSpeed / 100f;
+        foreach (var pc in FindObjectsByType<PlayerController>(FindObjectsSortMode.None)) pc.speed *= speedK;
+        foreach (var b in FindObjectsByType<BotBrain>(FindObjectsSortMode.None)) { b.walkSpeed *= speedK; b.huntSpeed *= speedK; }
         choresPerPlayer = MatchSettings.ChoresPerKnight;
         killCooldown = MatchSettings.KillCooldown;
         meetingVoteTime = MatchSettings.VoteTime;
@@ -341,6 +344,15 @@ public class GameManager : MonoBehaviour
     public void KnockOut(Character killer, Character victim)
     {
         if (State != GameState.Playing || !victim.IsAlive || victim.InTransit) return;
+        // The killer strikes (attack animation), blood flies, the victim plays a death animation (KnightAnimator).
+        var dir = victim.transform.position - killer.transform.position; dir.y = 0;
+        if (dir.sqrMagnitude < 0.01f) dir = killer.transform.forward;
+        if (killer.Anim && !killer.InTransit)
+        {
+            killer.transform.rotation = Quaternion.LookRotation(dir);
+            killer.Anim.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+        }
+        Blood.Spawn(victim.transform.position, dir, victim.transform.position.y);
         victim.KnockOut();
         RemoveRemainingTasks(victim);
         Debug.Log($"[Traitor] {killer.displayName} knocked out {victim.displayName}");

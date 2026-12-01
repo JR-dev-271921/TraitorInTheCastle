@@ -25,7 +25,8 @@ public static class KnightSetup
     public const float ModelScale = 1.3f;   // knight helmet top ~1.9 m, close to the old 1.9 m capsule
 
     public static readonly string[] Clips =
-        { "Idle", "Walk", "Run", "DoTask", "KnockedOut", "Wave", "Cheer", "Tremble", "SitOnThrone" };
+        { "Idle", "Walk", "Run", "DoTask", "KnockedOut", "Wave", "Cheer", "Tremble", "SitOnThrone",
+          "KnockedOutFront", "Attack", "DeathBack", "DeathSpin", "DeathFlop" };
 
     public static string Assets()
     {
@@ -72,7 +73,7 @@ public static class KnightSetup
         lib.cosmetics.Clear();
         var order = new[] { "Helmet_TriplePlume", "Helmet_Horns", "Helmet_Crown", "Helmet_KettleHat",
             "Top_CrestTabard", "Top_Chainmail", "Top_RoyalCape", "Bottom_LeatherBoots", "Bottom_GoldGreaves",
-            "Item_WoodenSword", "Item_RoundShield", "Item_Lantern", "Item_Banner" };
+            "Item_WoodenSword", "Item_RoundShield", "Item_Lantern", "Item_Banner", "Item_Pike" };
         var report = new List<string>();
         foreach (var id in order)
         {
@@ -83,6 +84,7 @@ public static class KnightSetup
             {
                 id = id,
                 displayName = Nice(id.Substring(id.IndexOf('_') + 1)),
+                hidden = id == "Item_Pike",
                 slot = id.StartsWith("Helmet") ? CosmeticSlot.Helmet : id.StartsWith("Top") ? CosmeticSlot.Top
                      : id.StartsWith("Bottom") ? CosmeticSlot.Bottom : CosmeticSlot.Item,
             };
@@ -156,7 +158,7 @@ public static class KnightSetup
         if (meshName.EndsWith("_R")) return "Socket_FootR";
         if (id.StartsWith("Helmet")) return "Socket_Head";
         if (id.StartsWith("Top")) return "Socket_Body";
-        return id is "Item_RoundShield" or "Item_Lantern" ? "Socket_HandL" : "Socket_HandR";
+        return id is "Item_RoundShield" or "Item_Lantern" ? "Socket_HandL" : "Socket_HandR";   // pike: right hand
     }
 
     static string Nice(string s) => System.Text.RegularExpressions.Regex.Replace(s, "(?<=[a-z])([A-Z])", " $1");
@@ -207,7 +209,7 @@ public static class KnightSetup
             ch.tintRenderers = new Renderer[0];
             var oldLabel = root.transform.Find("NameLabel");
             if (oldLabel) Object.DestroyImmediate(oldLabel.gameObject);
-            ch.nameLabel = Candy.NameTag(root.transform, ch.isPlayer ? "You" : ch.displayName, Color.white, new Vector3(0, 2.75f, 0));
+            ch.nameLabel = Candy.NameTag(root.transform, ch.isPlayer ? "You" : ch.displayName, Color.white, new Vector3(0, 2.65f, 0), 4f);
             EditorUtility.SetDirty(ch);
         }
         return cust;

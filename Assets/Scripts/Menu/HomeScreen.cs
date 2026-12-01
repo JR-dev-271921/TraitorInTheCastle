@@ -39,6 +39,33 @@ public class HomeScreen : MonoBehaviour
     RenderTexture previewRT;
     TMP_Text roomCodePill;
 
+    [Header("Lobby")]
+    public Transform doorLeft, doorRight;
+    public GameObject doorGlow;
+    public Transform[] guardSlots;
+    public Transform doorPoint;
+    public Transform copyFlag;
+    [Tooltip("Seconds to gather at least 3 knights before the guards close the lobby.")]
+    public float lobbyTimeout = 30f;
+    public const int MinKnights = 3;
+
+    class LobbyKnight
+    {
+        public string name; public bool host; public Transform t; public KnightAnimator a; public Transform slot;
+        public GameObject tag; public bool joined; public float joinAt;
+    }
+
+    readonly List<LobbyKnight> lobbyKnights = new List<LobbyKnight>();
+    readonly List<KnightAnimator> guards = new List<KnightAnimator>();
+    bool lobbyBusy;
+    CanvasGroup lobbyGroup;
+    TMP_Text countText, timerText;
+    RectTransform timerPill, closedCard;
+    CandyButton startButton;
+
+    /// <summary>Knights currently in the lobby (the host counts).</summary>
+    public int LobbyCount { get { int n = 0; foreach (var k in lobbyKnights) if (k.joined) n++; return n; } }
+
     public bool InLobby => lobbyUI && lobbyUI.gameObject.activeSelf;
 
     void Awake()
@@ -118,27 +145,40 @@ public class HomeScreen : MonoBehaviour
             Spawn(homeSlots[3], Candy.H("e9edf5"), "Helmet_KettleHat", "Top_Chainmail", "Bottom_LeatherBoots", "Item_RoundShield");
             Spawn(homeSlots[4], Candy.H("31c26b"), "", "", "Bottom_LeatherBoots", "Item_Lantern", KnightAnimator.Wave);
         }
-        // Lobby: the player + the five castle knights around the round table.
+        // Lobby: the host + the five castle knights (they arrive over time through the big door) and two door guards.
         var rng = new System.Random(7);
         var lib = knightPrefab.GetComponent<CharacterCustomizer>().library;
         for (int i = 0; i < lobbySlots.Length && i < 6; i++)
         {
             CharacterCustomizer c;
             string name;
+            Color col;
             if (i == 0)
             {
-                c = playerLobby = Spawn(lobbySlots[0], PlayerProfile.Color, PlayerProfile.Helmet, PlayerProfile.Top, PlayerProfile.Bottom, PlayerProfile.Item);
+                col = PlayerProfile.Color;
+                c = playerLobby = Spawn(lobbySlots[0], col, PlayerProfile.Helmet, PlayerProfile.Top, PlayerProfile.Bottom, PlayerProfile.Item);
                 name = PlayerProfile.Name;
             }
             else
             {
                 var b = Bots[i - 1];
+                col = Candy.H(b.hex);
                 string Pick(CosmeticSlot s) { var l = lib.InSlot(s); return rng.NextDouble() < 0.6 ? l[rng.Next(l.Count)].id : ""; }
-                c = Spawn(lobbySlots[i], Candy.H(b.hex), Pick(CosmeticSlot.Helmet), Pick(CosmeticSlot.Top), Pick(CosmeticSlot.Bottom), Pick(CosmeticSlot.Item));
+                c = Spawn(lobbySlots[i], col, Pick(CosmeticSlot.Helmet), Pick(CosmeticSlot.Top), Pick(CosmeticSlot.Bottom), Pick(CosmeticSlot.Item));
                 name = b.name;
             }
-            NameTag(c.transform, name, i == 0);
+            lobbyKnights.Add(new LobbyKnight
+            {
+                name = name, host = i == 0, t = c.transform, a = c.GetComponent<KnightAnimator>(), slot = lobbySlots[i],
+                tag = NameTag(c.transform, name, col, i == 0),
+            });
         }
+        if (guardSlots != null)
+            foreach (var g in guardSlots)
+            {
+                var gc = Spawn(g, Candy.H("a9b2c4"), "Helmet_KettleHat", "Top_Chainmail", "Bottom_LeatherBoots", "Item_Pike");
+                guards.Add(gc.GetComponent<KnightAnimator>());
+            }
         // Season pass preview knight (rendered into the Season card).
         if (previewSlot && previewCam)
         {
@@ -148,22 +188,34 @@ public class HomeScreen : MonoBehaviour
         }
     }
 
-    void NameTag(Transform knight, string name, bool host)
+    /// <summary>Compact name tag above a lobby knight: navy pill with the knight's colour dot (a crown for the host) and the name.</summary>
+    GameObject NameTag(Transform knight, string name, Color color, bool host)
     {
-        var tag = new GameObject("Tag");
-        tag.transform.SetParent(knight, false);
-        tag.transform.localPosition = new Vector3(0, 2.55f, 0);
-        tag.AddComponent<Billboard>();
-        var t = Candy.NameTag(tag.transform, (host ? "<color=#ffd84a>" : "") + name, Color.white, Vector3.zero, 4.2f);
-        Destroy(t.GetComponent<Billboard>());
-        float w = t.GetPreferredValues().x;
-        var check = new GameObject("Ready");
-        check.transform.SetParent(tag.transform, false);
-        check.transform.localPosition = new Vector3(w / 2f + 0.22f, 0.02f, 0);
-        check.transform.localScale = Vector3.one * 0.3f;
-        var sr = check.AddComponent<SpriteRenderer>();
-        sr.sprite = Candy.Icon("check");
-        sr.sortingOrder = 5;
+        var go = new GameObject("Tag", typeof(RectTransform), typeof(Canvas));
+        go.transform.SetParent(knight, false);
+        go.transform.localPosition = new Vector3(0, 2.45f, 0);
+        go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        go.AddComponent<Billboard>();
+        var rt = (RectTransform)go.transform;
+        rt.localScale = Vector3.one * 0.0042f;
+        const float h = 74f, dot = 42f;
+        var probe = Candy.Text(rt, name, 44);
+        float w = probe.GetPreferredValues(name, 2000, 200).x;
+        Destroy(probe.gameObject);
+        rt.sizeDelta = new Vector2(w + dot + 64, h);
+        Candy.Img(rt, "Border", "RR", Candy.Navy);
+        Candy.Img(rt, "Glass", "RR", new Color(0.078f, 0.067f, 0.165f, 0.72f), Candy.Fill(rt, "Glass", 4));
+        if (host)
+            Candy.IconAt(rt, "crown", new Vector2(0, 0.5f), new Vector2(12, 3), dot + 12).rectTransform.pivot = new Vector2(0, 0.5f);
+        else
+        {
+            var d = Candy.Rect(rt, "Dot", new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(dot, dot), new Vector2(0, 0.5f));
+            Candy.Img(d, "Border", "Circle", Candy.Navy);
+            Candy.Img(d, "Fill", "Circle", color, Candy.Fill(d, "Fill", 5));
+        }
+        var t = Candy.Text(rt, name, 44, host ? Candy.GoldText : Color.white, TextAlignmentOptions.Left);
+        t.margin = new Vector4(dot + 30, 0, 16, 0);
+        return go;
     }
 
     // ------------------------------------------------------------------ Home UI
@@ -272,38 +324,65 @@ public class HomeScreen : MonoBehaviour
     void BuildLobby()
     {
         lobbyUI = Candy.Fill(safe, "Lobby");
+        lobbyGroup = lobbyUI.gameObject.AddComponent<CanvasGroup>();
         var t = lobbyUI;
         var tl = new Vector2(0, 1);
-        Candy.Button(t, CandyStyle.Red, "", "back", tl, new Vector2(60, -30), new Vector2(110, 110), () => ShowHome(true), 0, false, "Back");
-        var count = Candy.Pill(t, "helmet_fill", $"{lobbySlots.Length}/10", tl, new Vector2(196, -36), 230, null, 96);
-        count.margin = new Vector4(90, 0, 20, 0);
-        Candy.Button(t, CandyStyle.Green, "INVITE", "whatsapp", tl, new Vector2(450, -30), new Vector2(300, 110), Invite, 50);
-        Candy.Button(t, CandyStyle.Navy, "", "chat", tl, new Vector2(774, -30), new Vector2(110, 110), () => Toast("Chat coming soon!"), 0, false, "Chat");
-        // Room code, always readable (the scroll on the table is decoration)
-        roomCodePill = Candy.Pill(t, "castle", MatchSettings.RoomCode, tl, new Vector2(912, -36), 330, null, 96);
-        roomCodePill.margin = new Vector4(96, 0, 18, 0);
 
-        // Host rules panel (right)
+        // Compact header: back | knights n/10 | INVITE | chat | room code + copy
+        var back = Candy.Button(t, CandyStyle.Red, "", "back", tl, new Vector2(36, -24), new Vector2(88, 88), () => ShowHome(true), 0, false, "Back");
+        back.shadowDepth = 8f;
+        countText = Candy.Pill(t, "helmet_fill", "1/10", tl, new Vector2(178, -30), 196, null, 76);
+        var countPill = countText.transform.parent;
+        var oldIcon = countPill.Find("Icon helmet_fill");
+        if (oldIcon) Destroy(oldIcon.gameObject);
+        Candy.Portrait(countPill, Candy.H("ffc83d"), new Vector2(0, 0.5f), new Vector2(16, 4), 92).pivot = UIKit.C;
+        countText.margin = new Vector4(64, 0, 14, 0);
+        var invite = Candy.Button(t, CandyStyle.Green, "INVITE", "whatsapp", tl, new Vector2(392, -24), new Vector2(236, 88), Invite, 40);
+        invite.shadowDepth = 8f;
+        var chat = Candy.Button(t, CandyStyle.Navy, "", "chat", tl, new Vector2(646, -24), new Vector2(88, 88), () => Toast("Chat coming soon!"), 0, false, "Chat");
+        chat.shadowDepth = 8f;
+        var cp = Candy.Rect(t, "RoomCodePill", tl, new Vector2(752, -30), new Vector2(300, 76));
+        Candy.Img(cp, "Border", "RR", Candy.Navy);
+        Candy.Img(cp, "Glass", "RR", Candy.NavyGlass, Candy.Fill(cp, "Glass", 6));
+        roomCodePill = Candy.Text(cp, MatchSettings.RoomCode, 40, Color.white, TextAlignmentOptions.Center, true, Candy.Fill(cp, "Text"));
+        roomCodePill.margin = new Vector4(16, 0, 76, 0);
+        var copy = Candy.Button(cp, CandyStyle.Navy, "", "copy", new Vector2(1, 0.5f), new Vector2(-7, 3), new Vector2(66, 62), CopyCode, 0, false, "Copy Code");
+        copy.shadowDepth = 5f; copy.pressDepth = 4f;
+
+        // Countdown until the guards close the lobby
+        timerText = Candy.Pill(t, "clock", "", tl, new Vector2(48, -138), 600, null, 70);
+        timerPill = (RectTransform)timerText.transform.parent;
+
+        // Host rules panel (right), compact
         var tr = new Vector2(1, 1);
-        var card = Candy.Card(t, "HostRules", Candy.PanelNavy, tr, new Vector2(-60, -64), new Vector2(720, 790));
-        Candy.Ribbon((RectTransform)card.parent, "HOST RULES", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 46), new Vector2(600, 124), 66);
+        var card = Candy.Card(t, "HostRules", Candy.PanelNavy, tr, new Vector2(-44, -54), new Vector2(600, 640));
+        Candy.Ribbon((RectTransform)card.parent, "HOST RULES", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 40), new Vector2(500, 104), 54);
         string[] names = { "GAME", "ROLES", "CHORES" };
         for (int i = 0; i < 3; i++)
         {
             int k = i;
             tabs.Add(Candy.Button(card, i == 0 ? CandyStyle.Gold : CandyStyle.Navy, names[i], null, new Vector2(0.5f, 1),
-                new Vector2(-226 + i * 226, -102), new Vector2(212, 92), () => SelectTab(k), 44));
+                new Vector2(-186 + i * 186, -86), new Vector2(176, 74), () => SelectTab(k), 36));
             var rt = (RectTransform)tabs[i].transform; rt.pivot = UIKit.C;
+            tabs[i].shadowDepth = 7f;
         }
-        var scroll = Candy.Rect(card, "Rows", new Vector2(0.5f, 1), new Vector2(0, -164), new Vector2(680, 590), new Vector2(0.5f, 1));
+        var scroll = Candy.Rect(card, "Rows", new Vector2(0.5f, 1), new Vector2(0, -136), new Vector2(566, 478), new Vector2(0.5f, 1));
         scroll.gameObject.AddComponent<RectMask2D>();
         var sr = scroll.gameObject.AddComponent<ScrollRect>();
         var bg = scroll.gameObject.AddComponent<Image>(); bg.color = Color.clear;
         rowsArea = UIKit.Rect(scroll, "Content", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 600));
         sr.content = rowsArea; sr.horizontal = false; sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 30;
 
-        var start = Candy.Button(t, CandyStyle.Gold, "START", null, new Vector2(1, 0), new Vector2(-60, 40), new Vector2(720, 160), StartMatch, 120);
-        start.shadowDepth = 12f;
+        startButton = Candy.Button(t, CandyStyle.Gold, "START", null, new Vector2(1, 0), new Vector2(-44, 32), new Vector2(600, 128), StartMatch, 96);
+        startButton.shadowDepth = 12f;
+
+        // "Lobby closed" card (guards cleared the hall)
+        closedCard = (RectTransform)Candy.Card(root, "LobbyClosed", Candy.PanelNavy, UIKit.C, new Vector2(0, -40), new Vector2(1120, 360)).parent;
+        Candy.Ribbon(closedCard, "LOBBY CLOSED", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 50), new Vector2(640, 120), 64);
+        var msg = Candy.TextAt(closedCard, "Not enough knights answered the call in time.\nThe guards cleared the hall! Back to the castle gates...",
+            40, UIKit.C, new Vector2(0, -20), new Vector2(1040, 200));
+        msg.textWrappingMode = TextWrappingModes.Normal;
+        closedCard.gameObject.SetActive(false);
         SelectTab(0);
     }
 
@@ -313,17 +392,18 @@ public class HomeScreen : MonoBehaviour
         for (int i = 0; i < tabs.Count; i++) Candy.SetStyle(tabs[i], i == k ? CandyStyle.Gold : CandyStyle.Navy);
         for (int i = rowsArea.childCount - 1; i >= 0; i--) Destroy(rowsArea.GetChild(i).gameObject);
         int row = 0;
+        const float rowH = 84, rowStep = 92;
         RectTransform Row(string icon, CandyStyle iconStyle, string label)
         {
-            var r = Candy.Rect(rowsArea, label, new Vector2(0.5f, 1), new Vector2(0, -8 - row * 112), new Vector2(660, 100), new Vector2(0.5f, 1));
+            var r = Candy.Rect(rowsArea, label, new Vector2(0.5f, 1), new Vector2(0, -6 - row * rowStep), new Vector2(554, rowH), new Vector2(0.5f, 1));
             Candy.Img(r, "Border", "RR", Candy.Navy);
             Candy.Img(r, "Bg", "RR", Candy.H("2b2470"), Candy.Fill(r, "Bg", 5));
-            var tile = Candy.Badge(r, "", iconStyle, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(76, 76), 10);
+            var tile = Candy.Badge(r, "", iconStyle, new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(62, 62), 10);
             tile.pivot = new Vector2(0, 0.5f);
-            Candy.IconAt(tile, icon, UIKit.C, Vector2.zero, 60).rectTransform.pivot = UIKit.C;
-            Candy.TextAt(r, label, 40, new Vector2(0, 0.5f), new Vector2(104, 0), new Vector2(330, 60), TextAlignmentOptions.Left).rectTransform.pivot = new Vector2(0, 0.5f);
+            Candy.IconAt(tile, icon, UIKit.C, Vector2.zero, 48).rectTransform.pivot = UIKit.C;
+            Candy.TextAt(r, label, 34, new Vector2(0, 0.5f), new Vector2(86, 0), new Vector2(250, 50), TextAlignmentOptions.Left).rectTransform.pivot = new Vector2(0, 0.5f);
             row++;
-            rowsArea.sizeDelta = new Vector2(0, 16 + row * 112);
+            rowsArea.sizeDelta = new Vector2(0, 12 + row * rowStep);
             return r;
         }
         void Segment(RectTransform r, string[] labels, string[] icons, int selected, System.Action<int> set, bool[] enabled = null)
@@ -333,8 +413,8 @@ public class HomeScreen : MonoBehaviour
             {
                 int k2 = i;
                 var b = Candy.Button(r, i == selected ? CandyStyle.Gold : CandyStyle.Navy, labels[i], icons?[i], new Vector2(1, 0.5f),
-                    new Vector2(-16 - (labels.Length - 1 - i) * 88, 4), new Vector2(80, 76), null, 40, false, $"{r.name} {i}");
-                b.shadowDepth = 6; b.pressDepth = 4;
+                    new Vector2(-12 - (labels.Length - 1 - i) * 72, 3), new Vector2(66, 62), null, 34, false, $"{r.name} {i}");
+                b.shadowDepth = 5; b.pressDepth = 4;
                 if (enabled != null && !enabled[i]) b.Button.interactable = false;
                 btns.Add(b);
                 b.Button.onClick.AddListener(() =>
@@ -347,16 +427,19 @@ public class HomeScreen : MonoBehaviour
         void Stepper(RectTransform r, System.Func<int> get, System.Action<int> set, int step, string suffix)
         {
             TMP_Text val = null;
-            var minus = Candy.Button(r, CandyStyle.Navy, "", "minus", new Vector2(1, 0.5f), new Vector2(-196, 4), new Vector2(72, 72), () => { set(get() - step); val.text = get() + suffix; }, 0, false, r.name + " -");
-            var box = Candy.Rect(r, "Value", new Vector2(1, 0.5f), new Vector2(-96, 0), new Vector2(116, 70));
+            var minus = Candy.Button(r, CandyStyle.Navy, "", "minus", new Vector2(1, 0.5f), new Vector2(-170, 3), new Vector2(60, 60), () => { set(get() - step); val.text = get() + suffix; }, 0, false, r.name + " -");
+            var box = Candy.Rect(r, "Value", new Vector2(1, 0.5f), new Vector2(-78, 0), new Vector2(88, 56));
             Candy.Img(box, "Border", "RR16", Candy.Navy);
             Candy.Img(box, "Bg", "RR16", Candy.H("f6e7c1"), Candy.Fill(box, "Bg", 5));
-            val = Candy.Text(box, get() + suffix, 44, Candy.H("4a2c14"), TextAlignmentOptions.Center, false);
-            var plus = Candy.Button(r, CandyStyle.Navy, "", "plus", new Vector2(1, 0.5f), new Vector2(-14, 4), new Vector2(72, 72), () => { set(get() + step); val.text = get() + suffix; }, 0, false, r.name + " +");
-            minus.shadowDepth = plus.shadowDepth = 6; minus.pressDepth = plus.pressDepth = 4;
+            val = Candy.Text(box, get() + suffix, 34, Candy.H("4a2c14"), TextAlignmentOptions.Center, false);
+            var plus = Candy.Button(r, CandyStyle.Navy, "", "plus", new Vector2(1, 0.5f), new Vector2(-12, 3), new Vector2(60, 60), () => { set(get() + step); val.text = get() + suffix; }, 0, false, r.name + " +");
+            minus.shadowDepth = plus.shadowDepth = 5; minus.pressDepth = plus.pressDepth = 4;
         }
-        void Switch(RectTransform r, bool on, System.Action<bool> set) =>
-            Candy.Switch(r, new Vector2(1, 0.5f), new Vector2(-16, 0), on, v => set(v));
+        void Switch(RectTransform r, bool on, System.Action<bool> set)
+        {
+            Candy.Switch(r, new Vector2(1, 0.5f), new Vector2(-12, 0), on, v => set(v));
+            r.Find("Switch").localScale = Vector3.one * 0.82f;
+        }
 
         if (k == 0)
         {
@@ -365,6 +448,7 @@ public class HomeScreen : MonoBehaviour
             Segment(Row("clock", CandyStyle.Blue, "Time of Day"), new[] { "", "", "" }, new[] { "sun", "moon", "question" },
                 (int)MatchSettings.TimeOfDay switch { 0 => 0, 1 => 1, _ => 2 },
                 v => MatchSettings.TimeOfDay = v == 0 ? TimeOfDayChoice.Day : v == 1 ? TimeOfDayChoice.Night : TimeOfDayChoice.Random);
+            Stepper(Row("friends", CandyStyle.Green, "Knight Speed"), () => MatchSettings.KnightSpeed, v => MatchSettings.KnightSpeed = v, 5, "%");
             Switch(Row("shieldcheck", CandyStyle.Green, "Confirm Ejects"), MatchSettings.ConfirmEjects, v => MatchSettings.ConfirmEjects = v);
             Switch(Row("mask", CandyStyle.Navy, "Anonymous Votes"), MatchSettings.AnonymousVotes, v => MatchSettings.AnonymousVotes = v);
             Stepper(Row("bell", CandyStyle.Blue, "Great Bells"), () => MatchSettings.GreatBells, v => MatchSettings.GreatBells = v, 1, "");
@@ -390,6 +474,36 @@ public class HomeScreen : MonoBehaviour
         Toast("Invite opened in WhatsApp");
     }
 
+    /// <summary>Copies the room code (copy button in the header or the red flag on the table map).</summary>
+    public void CopyCode()
+    {
+        GUIUtility.systemCopyBuffer = MatchSettings.RoomCode;
+        Toast($"Room code {MatchSettings.RoomCode} copied!");
+        if (copyFlag) StartCoroutine(Wiggle(copyFlag));
+    }
+
+    IEnumerator Wiggle(Transform t)
+    {
+        var r0 = t.localRotation;
+        for (float k = 0; k < 0.45f; k += Time.deltaTime)
+        {
+            t.localRotation = r0 * Quaternion.Euler(0, 0, 12f * Mathf.Sin(k * 40f) * (1f - k / 0.45f));
+            yield return null;
+        }
+        t.localRotation = r0;
+    }
+
+    void LateUpdate()
+    {
+        // Tap the red flag pinned on the table map to copy the room code.
+        if (!InLobby || lobbyBusy || !copyFlag || !cam) return;
+        var p = UnityEngine.InputSystem.Pointer.current;
+        if (p == null || !p.press.wasPressedThisFrame) return;
+        if (EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
+        var ray = cam.ScreenPointToRay(p.position.ReadValue());
+        if (Physics.Raycast(ray, out var hit, 200f) && hit.transform == copyFlag) CopyCode();
+    }
+
     // ------------------------------------------------------------------ flow
 
     void OpenLobby(string message)
@@ -400,14 +514,19 @@ public class HomeScreen : MonoBehaviour
 
     public void ShowHome(bool animate)
     {
+        StopAllCoroutines();
         homeUI.gameObject.SetActive(true);
         lobbyUI.gameObject.SetActive(false);
+        closedCard.gameObject.SetActive(false);
+        lobbyBusy = false;
         SetCam(homeCamPose);
         if (animate) StartCoroutine(FadeIn());
+        else if (fade) fade.gameObject.SetActive(false);
     }
 
     public void ShowLobby()
     {
+        StopAllCoroutines();
         homeUI.gameObject.SetActive(false);
         lobbyUI.gameObject.SetActive(true);
         SetCam(lobbyCamPose);
@@ -417,7 +536,199 @@ public class HomeScreen : MonoBehaviour
             if (code) code.text = MatchSettings.RoomCode;
         }
         if (roomCodePill) roomCodePill.text = MatchSettings.RoomCode;
+        ResetLobby();
+        StartCoroutine(LobbyRoutine());
         StartCoroutine(FadeIn());
+    }
+
+    /// <summary>Host alone at the table, everyone else still on the way, guards at the closed door.</summary>
+    void ResetLobby()
+    {
+        lobbyBusy = false;
+        lobbyGroup.interactable = true;
+        closedCard.gameObject.SetActive(false);
+        timerPill.gameObject.SetActive(true);
+        foreach (var k in lobbyKnights)
+        {
+            k.a.Revive();
+            k.joined = k.host;
+            k.t.gameObject.SetActive(k.host);
+            k.t.SetPositionAndRotation(k.slot.position, k.slot.rotation);
+            k.tag.SetActive(true);
+        }
+        for (int i = 0; i < guards.Count; i++)
+        {
+            guards[i].ClearOverride();
+            guards[i].transform.SetPositionAndRotation(guardSlots[i].position, guardSlots[i].rotation);
+        }
+        if (doorLeft) doorLeft.localRotation = Quaternion.identity;
+        if (doorRight) doorRight.localRotation = Quaternion.identity;
+        if (doorGlow) doorGlow.SetActive(false);
+        foreach (var sr in FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None))
+            if (sr.name == "BloodSplat") Destroy(sr.gameObject);
+        UpdateCount();
+    }
+
+    void UpdateCount()
+    {
+        countText.text = $"{LobbyCount}/10";
+        startButton.Button.interactable = LobbyCount >= MinKnights && !lobbyBusy;
+    }
+
+    IEnumerator LobbyRoutine()
+    {
+        float t0 = Time.time, acc = 0f;
+        foreach (var k in lobbyKnights)
+            if (!k.host) { acc += Random.Range(3f, 20f); k.joinAt = acc; }     // ~1 in 6 lobbies won't fill in time
+        bool decided = false;
+        while (true)
+        {
+            float el = Time.time - t0;
+            foreach (var k in lobbyKnights)
+                if (!k.joined && el >= k.joinAt) { k.joined = true; StartCoroutine(Join(k)); }
+            UpdateCount();
+            if (!decided)
+            {
+                int left = Mathf.Max(0, Mathf.CeilToInt(lobbyTimeout - el));
+                timerText.text = $"Waiting for knights: {LobbyCount}/{MinKnights}   {left}s";
+                if (LobbyCount >= MinKnights)
+                {
+                    decided = true;
+                    timerPill.gameObject.SetActive(false);
+                    Toast("The party is ready! Press START.");
+                }
+                else if (el >= lobbyTimeout)
+                {
+                    decided = true;
+                    timerPill.gameObject.SetActive(false);
+                    yield return GuardsCloseLobby();
+                    yield break;
+                }
+            }
+            yield return null;
+        }
+    }
+
+    /// <summary>Test hook: nobody else will turn up (forces the guards to close the lobby).</summary>
+    public void SimulateEmptyLobby()
+    {
+        foreach (var k in lobbyKnights) if (!k.joined) k.joinAt = float.MaxValue;
+    }
+
+    IEnumerator Join(LobbyKnight k)
+    {
+        k.t.gameObject.SetActive(true);
+        k.tag.SetActive(false);
+        k.t.position = doorPoint ? doorPoint.position : k.slot.position;
+        yield return Walk(k.t, k.slot.position, 2.8f);
+        k.t.rotation = k.slot.rotation;
+        k.tag.SetActive(true);
+        Toast($"{k.name} joined the castle!");
+    }
+
+    static IEnumerator Walk(Transform t, Vector3 target, float speed)
+    {
+        while (true)
+        {
+            var d = target - t.position; d.y = 0;
+            if (d.magnitude < 0.05f) break;
+            t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(d), 720f * Time.deltaTime);
+            t.position = Vector3.MoveTowards(t.position, new Vector3(target.x, t.position.y, target.z), speed * Time.deltaTime);
+            yield return null;
+        }
+    }
+
+    /// <summary>Too few knights: the two guards march over and cut down whoever is there, then the lobby closes.</summary>
+    IEnumerator GuardsCloseLobby()
+    {
+        lobbyBusy = true;
+        lobbyGroup.interactable = false;
+        UpdateCount();
+        Toast("Time's up! The guards are coming...");
+        var victims = lobbyKnights.FindAll(k => k.joined);
+        var strikes = new List<Coroutine>();
+        for (int i = 0; i < guards.Count && victims.Count > 0; i++)
+            strikes.Add(StartCoroutine(GuardStrike(guards[i], victims[i % victims.Count], i * 0.45f, i == 0 ? -1f : 1f)));
+        foreach (var s in strikes) yield return s;
+        yield return new WaitForSeconds(1.6f);
+        closedCard.gameObject.SetActive(true);
+        yield return new WaitForSeconds(3.6f);
+        ShowHome(true);
+    }
+
+    IEnumerator GuardStrike(KnightAnimator g, LobbyKnight v, float delay, float side)
+    {
+        yield return new WaitForSeconds(delay);
+        var gt = g.transform;
+        // each guard comes in from its own side so the kill stays visible from the camera
+        var spot = v.t.position + new Vector3(side * 1.35f, 0, 0.35f);
+        yield return Walk(gt, spot, 3.4f);
+        var away = gt.position - v.t.position; away.y = 0; away.Normalize();
+        gt.rotation = Quaternion.LookRotation(-away);
+        g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+        yield return new WaitForSeconds(KnightAnimator.AttackHit);
+        if (!v.a.IsDead)
+        {
+            v.tag.SetActive(false);
+            v.a.Die();
+            Blood.Spawn(v.t.position, -away, v.slot.position.y, 1.6f);
+        }
+    }
+
+    public void StartMatch()
+    {
+        if (lobbyBusy || LobbyCount < MinKnights) return;
+        StopAllCoroutines();
+        StartCoroutine(OpenGateAndGo());
+    }
+
+    /// <summary>The guards turn and haul the great door open; the party marches out; load the castle.</summary>
+    IEnumerator OpenGateAndGo()
+    {
+        lobbyBusy = true;
+        lobbyGroup.interactable = false;
+        timerPill.gameObject.SetActive(false);
+        MatchSettings.StartOnLoad = true;
+        Toast("The guards open the gate!");
+        foreach (var k in lobbyKnights)      // anyone still walking in arrives at once
+            if (k.joined) { k.t.gameObject.SetActive(true); k.t.SetPositionAndRotation(k.slot.position, k.slot.rotation); k.tag.SetActive(true); }
+        foreach (var g in guards)
+        {
+            g.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+            g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+        }
+        yield return new WaitForSeconds(0.35f);
+        if (doorGlow) doorGlow.SetActive(true);
+        for (float t = 0; t < 1.6f; t += Time.deltaTime)
+        {
+            float e = Mathf.SmoothStep(0f, 1f, t / 1.6f);
+            if (doorLeft) doorLeft.localRotation = Quaternion.Euler(0, 100f * e, 0);
+            if (doorRight) doorRight.localRotation = Quaternion.Euler(0, -100f * e, 0);
+            yield return null;
+        }
+        foreach (var g in guards) g.transform.rotation = Quaternion.LookRotation(Vector3.back);
+        int n = 0;
+        foreach (var k in lobbyKnights)
+            if (k.joined && doorPoint)
+            {
+                k.tag.SetActive(false);
+                StartCoroutine(MarchOut(k.t, n++ * 0.25f, (n % 2 == 0) ? -1f : 1f));
+            }
+        yield return new WaitForSeconds(3.2f);
+        yield return LoadCastle();
+    }
+
+    IEnumerator MarchOut(Transform t, float delay, float side)
+    {
+        yield return new WaitForSeconds(delay);
+        // around the round table (radius ~3.5 m), then through the door
+        var c = doorPoint.position + new Vector3(0, 0, -7.8f);
+        var p = t.position - c; p.y = 0;
+        float s = Mathf.Abs(p.x) > 0.5f ? Mathf.Sign(p.x) : side;
+        yield return Walk(t, c + new Vector3(s * 4.4f, 0, Mathf.Min(p.z, 0.5f)), 4.2f);
+        yield return Walk(t, c + new Vector3(s * 3.6f, 0, 5.2f), 4.2f);
+        yield return Walk(t, doorPoint.position, 4.2f);
+        yield return Walk(t, doorPoint.position + Vector3.forward * 3f, 4.2f);
     }
 
     void SetCam(Transform pose)
@@ -438,12 +749,6 @@ public class HomeScreen : MonoBehaviour
             yield return null;
         }
         fade.gameObject.SetActive(false);
-    }
-
-    public void StartMatch()
-    {
-        MatchSettings.StartOnLoad = true;
-        StartCoroutine(LoadCastle());
     }
 
     IEnumerator LoadCastle()

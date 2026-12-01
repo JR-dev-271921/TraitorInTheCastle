@@ -21,6 +21,8 @@ public static class MatchSettings
     public static int BellCooldown { get => I("BellCooldown", 15); set => SetI("BellCooldown", Mathf.Clamp(value, 0, 60)); }
     public static int VoteTime { get => I("VoteTime", 30); set => SetI("VoteTime", Mathf.Clamp(value, 15, 120)); }
     public static int KillCooldown { get => I("KillCooldown", 25); set => SetI("KillCooldown", Mathf.Clamp(value, 10, 60)); }
+    /// <summary>Knight movement speed in percent of the base speed (player 6 m/s, bots 3.6 m/s). Default 115 %.</summary>
+    public static int KnightSpeed { get => I("KnightSpeed", 115); set => SetI("KnightSpeed", Mathf.Clamp(value, 80, 150)); }
     public static int ChoresPerKnight { get => I("Chores", 3); set => SetI("Chores", Mathf.Clamp(value, 1, 5)); }
 
     static string roomCode;

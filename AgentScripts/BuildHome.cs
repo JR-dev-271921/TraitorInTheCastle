@@ -104,7 +104,9 @@ public static class BuildHome
             for (int iz = -6; iz <= 8; iz++)
                 if (((ix + iz) & 1) == 0) tiles.Add((Box(Vector3.zero, new Vector3(2f, 0.02f, 2f)), Matrix4x4.Translate(new Vector3(LX + ix * 2f, 0.005f, iz * 2f))));
         Obj("HallFloorTiles", Combine(tiles), floorTile, lobby);
-        Obj("HallBackWall", Box(new Vector3(LX, 3.5f, 11), new Vector3(34, 7, 0.6f)), hallWall, lobby);
+        Obj("HallBackWallL", Box(new Vector3(LX - 9.7f, 3.5f, 11), new Vector3(14.6f, 7, 0.6f)), hallWall, lobby);
+        Obj("HallBackWallR", Box(new Vector3(LX + 9.7f, 3.5f, 11), new Vector3(14.6f, 7, 0.6f)), hallWall, lobby);
+        Obj("HallBackWallTop", Box(new Vector3(LX, 6.1f, 11), new Vector3(4.8f, 1.8f, 0.6f)), hallWall, lobby);
         Obj("HallLeftWall", Box(new Vector3(LX - 15, 3.5f, 4), new Vector3(0.6f, 7, 16)), hallWall, lobby);
         Obj("HallRightWall", Box(new Vector3(LX + 15, 3.5f, 4), new Vector3(0.6f, 7, 16)), hallWall, lobby);
         var bricks = new List<(Mesh, Matrix4x4)>();
@@ -127,6 +129,7 @@ public static class BuildHome
                 gold, lobby, new Vector3(LX + x, 4.9f, 10.55f));
         }
         LobbyProps(lobby, gold, red, blue, wood, woodD);
+        var (doorL, doorR, doorGlow) = BigDoor(lobby, gold, woodD);
         var lobbySlots = new List<Transform>();
         var ldefs = new[] { (0f, -3.0f, 180f), (-3.4f, -2.4f, 160f), (3.4f, -2.4f, 200f), (-2.7f, 4.8f, 175f), (0f, 5.3f, 180f), (2.7f, 4.8f, 185f) };
         foreach (var (x, z, ry) in ldefs)
@@ -155,8 +158,7 @@ public static class BuildHome
         }
         Candy.TextAt(crt, "ROOM CODE", 44, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(560, 56), TMPro.TextAlignmentOptions.Center, H("8a5a2e"), false)
             .characterSpacing = 12;
-        Candy.IconAt(crt, "castle", new Vector2(0.5f, 0.5f), new Vector2(-210, -26), 100).rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        var code = Candy.TextAt(crt, "MOAT42", 120, new Vector2(0.5f, 0.5f), new Vector2(40, -30), new Vector2(460, 140), TMPro.TextAlignmentOptions.Center, H("4a2c14"), false);
+        var code = Candy.TextAt(crt, "MOAT42", 120, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(560, 140), TMPro.TextAlignmentOptions.Center, H("4a2c14"), false);
         code.name = "Code";
         code.characterSpacing = 6;
 
@@ -199,6 +201,18 @@ public static class BuildHome
         hs.homeSlots = homeSlots.ToArray(); hs.lobbySlots = lobbySlots.ToArray();
         hs.previewSlot = pslot; hs.previewCam = pcam;
         hs.roomCodeRoot = crt;
+        hs.doorLeft = doorL; hs.doorRight = doorR; hs.doorGlow = doorGlow;
+        var guardSlots = new List<Transform>();
+        foreach (float gx in new[] { -3.75f, 3.75f })
+        {
+            var g = new GameObject("GuardSlot").transform; g.SetParent(lobby, false);
+            g.position = new Vector3(LX + gx, 0, 9.3f); g.rotation = Quaternion.Euler(0, 180, 0); g.localScale = Vector3.one * 1.55f;
+            guardSlots.Add(g);
+        }
+        hs.guardSlots = guardSlots.ToArray();
+        var dp = new GameObject("DoorPoint").transform; dp.SetParent(lobby, false); dp.position = new Vector3(LX, 0, 9.0f);
+        hs.doorPoint = dp;
+        hs.copyFlag = lobby.Find("CopyFlag");
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         // Home first, then the castle.
@@ -207,6 +221,47 @@ public static class BuildHome
         EditorBuildSettings.scenes = scenes.ToArray();
         AssetDatabase.SaveAssets();
         return $"Home scene saved; build scenes: {string.Join(", ", EditorBuildSettings.scenes.Select(s => Path.GetFileNameWithoutExtension(s.path)))}";
+    }
+
+    // ------------------------------------------------------------------ big door
+    static (Transform, Transform, GameObject) BigDoor(Transform lobby, Material gold, Material woodD)
+    {
+        var stone = M("DoorStone", "6b5ab0"); var door = M("DoorWood", "8c5a34"); var iron = M("Iron", "3b3a46");
+        Matrix4x4 T(float x, float y, float z) => Matrix4x4.Translate(new Vector3(x, y, z));
+        var frame = new List<(Mesh, Matrix4x4)>
+        {
+            (Box(Vector3.zero, new Vector3(0.8f, 5.6f, 0.9f)), T(-2.8f, 2.8f, 0)), (Box(Vector3.zero, new Vector3(0.8f, 5.6f, 0.9f)), T(2.8f, 2.8f, 0)),
+            (Box(Vector3.zero, new Vector3(6.4f, 0.8f, 0.9f)), T(0, 5.6f, 0)),
+            (Prism(new[] { new Vector2(-3.2f, 0), new Vector2(3.2f, 0), new Vector2(0, 1.2f) }, 0.9f), T(0, 6.0f, 0)),
+        };
+        Obj("DoorFrame", Combine(frame), stone, lobby, new Vector3(LX, 0, 10.45f));
+        Transform Leaf(string name, float hingeX, float dir)
+        {
+            var hinge = new GameObject(name).transform;
+            hinge.SetParent(lobby, false);
+            hinge.position = new Vector3(LX + hingeX, 0, 10.5f);
+            float w = 2.4f, cx = dir * w / 2f;
+            var plank = new List<(Mesh, Matrix4x4)> { (Box(Vector3.zero, new Vector3(w, 5.2f, 0.22f)), T(cx, 2.6f, 0)) };
+            var bands = new List<(Mesh, Matrix4x4)>();
+            foreach (float y in new[] { 0.9f, 2.6f, 4.3f }) bands.Add((Box(Vector3.zero, new Vector3(w * 0.96f, 0.22f, 0.06f)), T(cx, y, -0.13f)));
+            bands.Add((Box(Vector3.zero, new Vector3(0.12f, 5.0f, 0.06f)), T(cx, 2.6f, -0.13f)));
+            var ring = new List<(Mesh, Matrix4x4)> { (Lathe(new[] { (0.13f, -0.03f), (0.19f, -0.03f), (0.19f, 0.03f), (0.13f, 0.03f) }, 14, closed: true), Matrix4x4.TRS(new Vector3(dir * (w - 0.45f), 2.4f, -0.2f), Quaternion.Euler(90, 0, 0), Vector3.one)) };
+            foreach (var (n, m, parts) in new[] { ("Planks", door, plank), ("Bands", iron, bands), ("Ring", gold, ring) })
+            {
+                var go = Obj(name + n, Combine(parts), m, hinge);
+                go.transform.localPosition = Vector3.zero;
+                go.isStatic = false;
+            }
+            return hinge;
+        }
+        var left = Leaf("DoorLeft", -2.4f, 1f);
+        var right = Leaf("DoorRight", 2.4f, -1f);
+        // warm daylight beyond the door, seen when it opens
+        var glowMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/DoorGlow.mat");
+        if (!glowMat) { glowMat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(glowMat, MatDir + "/DoorGlow.mat"); }
+        glowMat.SetColor("_BaseColor", H("ffe9a8"));
+        var glow = Obj("DoorGlow", Box(Vector3.zero, new Vector3(4.8f, 5.2f, 0.1f)), glowMat, lobby, new Vector3(LX, 2.6f, 11.4f));
+        return (left, right, glow);
     }
 
     // ------------------------------------------------------------------ lobby props
@@ -218,27 +273,6 @@ public static class BuildHome
         flame.SetColor("_BaseColor", H("ffd34d"));
         EditorUtility.SetDirty(flame);
         Matrix4x4 T(float x, float y, float z) => Matrix4x4.Translate(new Vector3(x, y, z));
-
-        // weapon rack with four swords (back left, like the mock-up)
-        var rackWood = new List<(Mesh, Matrix4x4)>
-        {
-            (Box(Vector3.zero, new Vector3(0.14f, 2.3f, 0.14f)), T(-1.3f, 1.15f, 0)), (Box(Vector3.zero, new Vector3(0.14f, 2.3f, 0.14f)), T(1.3f, 1.15f, 0)),
-            (Box(Vector3.zero, new Vector3(2.9f, 0.14f, 0.18f)), T(0, 2.05f, 0)), (Box(Vector3.zero, new Vector3(2.9f, 0.14f, 0.5f)), T(0, 0.35f, 0)),
-        };
-        var blades = new List<(Mesh, Matrix4x4)>(); var guards = new List<(Mesh, Matrix4x4)>(); var grips = new List<(Mesh, Matrix4x4)>();
-        for (int i = 0; i < 4; i++)
-        {
-            float x = -0.9f + i * 0.6f;
-            blades.Add((Box(Vector3.zero, new Vector3(0.1f, 1.35f, 0.03f)), T(x, 1.2f, 0.12f)));
-            blades.Add((Prism(new[] { new Vector2(-0.05f, 0), new Vector2(0.05f, 0), new Vector2(0, 0.14f) }, 0.03f), T(x, 1.875f, 0.12f)));
-            guards.Add((Box(Vector3.zero, new Vector3(0.36f, 0.07f, 0.08f)), T(x, 0.5f, 0.12f)));
-            grips.Add((Box(Vector3.zero, new Vector3(0.07f, 0.3f, 0.07f)), T(x, 0.33f, 0.12f)));
-        }
-        var rackPos = new Vector3(LX - 8.6f, 0, 8.6f);
-        Obj("RackFrame", Combine(rackWood), wood, lobby, rackPos);
-        Obj("RackBlades", Combine(blades), steel, lobby, rackPos);
-        Obj("RackGuards", Combine(guards), gold, lobby, rackPos);
-        Obj("RackGrips", Combine(grips), woodD, lobby, rackPos);
 
         // two red thrones with gold trim, set back against the wall on either side
         var chevron = new[] { new Vector2(-0.4f, 0), new Vector2(0, 0.32f), new Vector2(0.4f, 0), new Vector2(0.4f, 0.16f), new Vector2(0, 0.48f), new Vector2(-0.4f, 0.16f) };
@@ -277,14 +311,23 @@ public static class BuildHome
         var coins = new List<(Mesh, Matrix4x4)>();
         for (int i = 0; i < 4; i++) coins.Add((Lathe(new[] { (0f, 0f), (0.24f, 0f), (0.24f, 0.07f), (0f, 0.07f) }, 16), T(i * 0.02f, i * 0.075f, 0)));
         Obj("Coins", Combine(coins), gold, lobby, new Vector3(LX + 2.2f, 0.93f, 0.1f));
-        Obj("FlagPole", Box(Vector3.zero, new Vector3(0.06f, 1.4f, 0.06f)), woodD, lobby, new Vector3(LX + 1.9f, 1.63f, 2.6f));
-        Obj("Flag", Prism(new[] { new Vector2(0, 0), new Vector2(0.75f, 0), new Vector2(0.55f, -0.24f), new Vector2(0.75f, -0.48f), new Vector2(0, -0.48f) }, 0.04f),
-            red, lobby, new Vector3(LX + 1.93f, 2.3f, 2.6f));
+        // red flag pinned into the corner of the room-code map; tap it to copy the code
+        Obj("FlagPole", Box(Vector3.zero, new Vector3(0.07f, 1.5f, 0.07f)), woodD, lobby, new Vector3(LX + 1.95f, 1.68f, 2.45f));
+        var flag = Obj("CopyFlag", Prism(new[] { new Vector2(0, 0), new Vector2(0.95f, 0), new Vector2(0.72f, -0.3f), new Vector2(0.95f, -0.6f), new Vector2(0, -0.6f) }, 0.05f),
+            red, lobby, new Vector3(LX + 1.99f, 2.42f, 2.45f));
+        flag.isStatic = false;
+        var col = flag.AddComponent<BoxCollider>(); col.center = new Vector3(0.47f, -0.3f, 0); col.size = new Vector3(1.1f, 0.75f, 0.4f);
+        var copy = new GameObject("CopyIcon").AddComponent<SpriteRenderer>();
+        copy.sprite = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/UI/UIAtlas.png").OfType<Sprite>().First(sp => sp.name == "icon_copy");
+        copy.transform.SetParent(flag.transform, false);
+        copy.transform.localPosition = new Vector3(0.38f, -0.3f, -0.04f);
+        copy.transform.localScale = Vector3.one * 0.36f;
+        copy.sortingOrder = 2;
         // blue shield with a gold cross on the back wall
         var shieldPts = new[] { new Vector2(-0.7f, 0.8f), new Vector2(0.7f, 0.8f), new Vector2(0.7f, 0f), new Vector2(0.35f, -0.6f), new Vector2(0, -0.85f), new Vector2(-0.35f, -0.6f), new Vector2(-0.7f, 0f) };
-        Obj("WallShield", Prism(shieldPts, 0.12f), blue, lobby, new Vector3(LX + 3.6f, 3.6f, 10.6f));
+        Obj("WallShield", Prism(shieldPts, 0.12f), blue, lobby, new Vector3(LX - 9.6f, 3.8f, 10.6f));
         var cross = new List<(Mesh, Matrix4x4)> { (Box(Vector3.zero, new Vector3(0.18f, 1.3f, 0.06f)), T(0, -0.05f, 0)), (Box(Vector3.zero, new Vector3(1.0f, 0.18f, 0.06f)), T(0, 0.2f, 0)) };
-        Obj("WallShieldCross", Combine(cross), gold, lobby, new Vector3(LX + 3.6f, 3.6f, 10.52f));
+        Obj("WallShieldCross", Combine(cross), gold, lobby, new Vector3(LX - 9.6f, 3.8f, 10.52f));
     }
 
     // ------------------------------------------------------------------ helpers
