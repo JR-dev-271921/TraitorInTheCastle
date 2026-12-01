@@ -215,3 +215,42 @@ public static class T3
         return $"state={gm.State} time={gm.TimeOfDay} sight={gm.SightRange} lightmaps={LightmapSettings.lightmaps.Length} realtimeLights={LightingScenarios.I?.ActiveRealtimeLights}";
     }
 }
+
+public static class T4
+{
+    /// <summary>Knock out the named bot (killer = the Traitor, or another bot if the victim is the Traitor).</summary>
+    public static string KO(string victimName)
+    {
+        var gm = GameManager.I;
+        var v = gm.characters.First(c => c.displayName == victimName);
+        var k = v == gm.Traitor ? gm.characters.First(c => c != v && !c.isPlayer) : gm.Traitor;
+        gm.KnockOut(k, v);
+        return $"{k.displayName} knocked out {victimName}; anim={v.Anim?.Current} state={gm.State}";
+    }
+
+    public static string Anims() => string.Join(" | ", GameManager.I.characters.Select(c => $"{c.displayName}:{(c.Anim ? c.Anim.Current : "-")}"));
+
+    public static string Fps()
+    {
+        return $"fps~{1f / Time.smoothDeltaTime:F0} dt={Time.smoothDeltaTime * 1000f:F1}ms";
+    }
+}
+
+public static class T5
+{
+    public static string Report(string body)
+    {
+        var gm = GameManager.I;
+        gm.ReportBody(gm.Player, gm.characters.First(c => c.displayName == body));
+        return $"state={gm.State} anims: {T4.Anims()}";
+    }
+
+    public static string VoteTraitor()
+    {
+        var gm = GameManager.I;
+        gm.PlayerCastVote(gm.Traitor);
+        return $"voted {gm.Traitor.displayName}; player anim={gm.Player.Anim?.Current}";
+    }
+
+    public static string Summary() => $"state={GameManager.I.State} result='{GameManager.I.LastMeetingResult}' won={GameManager.I.PlayerWon} | {T4.Anims()}";
+}

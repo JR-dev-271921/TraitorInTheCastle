@@ -76,3 +76,25 @@ from world position, so no per-renderer data and SRP-batcher friendly) + ≤8 em
   all flames are GPU-instanced by `FlameInstancer` (one draw call).
 - Day lighting: roofed rooms get baked Day-only fill lights (`BuildDayFill`); the Gatehouse has a lattice roof
   and a weaker fill so it reads by day but stays darker than the Courtyard.
+
+## Sallet Knight (characters)
+- Source: `E:\UnityProjects\Art\SalletKnight.blend`, rebuilt by `E:\UnityProjects\Art\salletknight_build.py`
+  (in Blender: `exec(open(r"E:\UnityProjects\Art\salletknight_build.py").read()); build_all(); export_unity()`).
+  Lineup render: `E:\UnityProjects\Art\SalletKnight_lineup.png`.
+- Chibi knight, 1.48 m to the helmet top in Blender (scaled ×1.3 in the prefab). The sallet is tipped back 16° so the
+  glowing eyes read from eye level down to ~40°. Base mesh 2,580 tris; each cosmetic < 600 tris.
+- One 64×64 palette atlas `Assets/Textures/KnightPalette.png` (imported linear, point, no mips). Alpha encodes the swatch:
+  1 = colour, 0.5 = emissive (eyes, lantern, KO stars), 0 = player tint (`lerp(PlayerColour·G, white, R)`: base,
+  darker back side, lighter ridge). A knight and all its cosmetics share one material instance → one batch.
+- Shader `TITC/Knight`: soft toon lighting (SH + main + Forward+ additional lights), inverted-hull outline
+  #14112a, ~3 px at 1080p, extruded along smoothed normals baked into the tangents at import
+  (`Assets/Scripts/Editor/KnightImportPostprocessor.cs`).
+- Rig: Root, Hips, Spine, Head, Plume, Arm/Hand L/R, Leg L/R, Stars (every part rigidly weighted to one bone).
+  Sockets: `Socket_Head`, `Socket_Body`, `Socket_FootL/R`, `Socket_HandL/R`. Cosmetic meshes have their origin at
+  their socket; `CosmeticLibrary.asset` stores each part's socket-relative transform.
+- Clips (looping, 24 fps): Idle, Walk, Run, DoTask, KnockedOut (lying, stars), Wave, Cheer, Tremble, SitOnThrone
+  (body bottom at y = 0: place the root on the seat). `BindPose` is export-only.
+- Cosmetics: helmets (Triple Plume, Horns, Crown, Kettle Hat; any helmet hides the plume), tops (Crest Tabard,
+  Chainmail, Royal Cape), bottoms (Leather Boots, Gold Greaves), items (Wooden Sword, Round Shield, Lantern, Banner).
+- Unity: `Assets/Prefabs/Characters/SalletKnight.prefab` (`CharacterCustomizer` = colour + slots, `KnightAnimator` =
+  state from the Character / overrides). Setup: `AgentScripts/KnightSetup.cs` (`Assets`, then `ApplyToScene`).

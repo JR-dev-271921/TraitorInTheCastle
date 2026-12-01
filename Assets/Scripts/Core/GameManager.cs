@@ -378,6 +378,7 @@ public class GameManager : MonoBehaviour
             if (NavMesh.SamplePosition(p, out var hit, 2f, NavMesh.AllAreas)) p = hit.position;
             alive[i].Teleport(p, center);
         }
+        if (caller != null && caller.IsAlive && caller.Anim) caller.Anim.PlayOverride(KnightAnimator.Wave, 2.5f);
         Debug.Log($"[Meeting] {title}");
         StartCoroutine(MeetingRoutine(title, alive));
     }
@@ -387,6 +388,7 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Meeting || playerVoted) return;
         playerVote = target;
         playerVoted = true;
+        if (Player && Player.Anim) Player.Anim.PlayOverride(KnightAnimator.Wave, 1.5f);
     }
 
     IEnumerator MeetingRoutine(string title, List<Character> alive)
@@ -420,6 +422,7 @@ public class GameManager : MonoBehaviour
         string verdict = ejected == null ? "The vote is split. No one is banished."
             : (ejected.isPlayer ? "You are" : ejected.displayName + " is") + " banished from the castle!";
         GameUI.I?.ShowVoteResults(votes, skips, verdict);
+        if (ejected != null && ejected.Anim) ejected.Anim.PlayOverride(KnightAnimator.Tremble);
         yield return new WaitForSeconds(3.5f);
         GameUI.I?.HideMeeting();
 
@@ -443,7 +446,11 @@ public class GameManager : MonoBehaviour
         if (CheckTraitorWin() || CheckTaskWin()) yield break;
 
         State = GameState.Playing;
-        foreach (var c in characters) if (c.TryGetComponent<BotBrain>(out var b)) b.OnMeetingEnded();
+        foreach (var c in characters)
+        {
+            if (c.Anim) c.Anim.ClearOverride();
+            if (c.TryGetComponent<BotBrain>(out var b)) b.OnMeetingEnded();
+        }
     }
 
     /// <summary>Short cutscene: the banished knight is hurled from the battlements into the moat.</summary>
@@ -495,6 +502,8 @@ public class GameManager : MonoBehaviour
         State = GameState.Ended;
         PlayerWon = Player != null && (Player.isTraitor == traitorWins);
         EndReason = reason;
+        foreach (var c in characters)   // winners cheer, losers tremble (seen behind the results screen)
+            if (c.IsAlive && c.Anim) c.Anim.PlayOverride(c.isTraitor == traitorWins ? KnightAnimator.Cheer : KnightAnimator.Tremble);
         Debug.Log($"[GameOver] {(traitorWins ? "Traitor" : "Loyal knights")} win. Player {(PlayerWon ? "VICTORY" : "DEFEAT")}: {reason}");
         GameUI.I?.ShowEnd(PlayerWon, reason, Traitor ? (Traitor.isPlayer ? "you" : Traitor.displayName) : "nobody");
     }

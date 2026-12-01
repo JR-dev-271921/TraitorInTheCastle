@@ -27,42 +27,27 @@ public class Character : MonoBehaviour
     /// <summary>Still dripping from the pond/well passage.</summary>
     public bool IsWet => TryGetComponent<WetEffect>(out var w) && w.IsWet;
 
-    // Working animation (visible tasks): the body bobs as if hauling a rope.
+    // Doing a chore (KnightAnimator plays DoTask while this is set).
     bool working;
-    Transform[] bobParts;
-    Vector3[] bobBase;
     public bool Working => working;
+    public void SetWorking(bool on) => working = on;
 
-    public void SetWorking(bool on)
-    {
-        if (working == on) return;
-        working = on;
-        if (bobParts == null)
-        {
-            var list = new System.Collections.Generic.List<Transform>();
-            foreach (Transform t in transform) if (t.name is "Body" or "Helmet" or "Visor" or "Plume") list.Add(t);
-            bobParts = list.ToArray();
-            bobBase = new Vector3[bobParts.Length];
-            for (int i = 0; i < bobParts.Length; i++) bobBase[i] = bobParts[i].localPosition;
-        }
-        if (!on) for (int i = 0; i < bobParts.Length; i++) bobParts[i].localPosition = bobBase[i];
-    }
-
-    void Update()
-    {
-        if (!working || bobParts == null) return;
-        float y = Mathf.Abs(Mathf.Sin(Time.time * 7f)) * 0.25f;
-        for (int i = 0; i < bobParts.Length; i++) bobParts[i].localPosition = bobBase[i] + Vector3.up * y;
-    }
+    /// <summary>The Sallet Knight visual (colour + cosmetics), if this character has one.</summary>
+    public CharacterCustomizer Customizer { get; private set; }
+    public KnightAnimator Anim { get; private set; }
 
     void Awake()
     {
+        Customizer = GetComponentInChildren<CharacterCustomizer>(true);
+        Anim = GetComponentInChildren<KnightAnimator>(true);
+        if (Customizer) Customizer.SetColor(color);
         SetTint(color);
         if (nameLabel) { nameLabel.text = isPlayer ? "You" : displayName; nameLabel.color = Color.Lerp(color, Color.white, 0.55f); }
     }
 
     void SetTint(Color c)
     {
+        if (Customizer) Customizer.SetTint(c);
         if (tintRenderers == null) return;
         foreach (var r in tintRenderers)
             if (r) r.material.color = c;
@@ -79,10 +64,14 @@ public class Character : MonoBehaviour
         if (agent) agent.enabled = false;
         var cc = GetComponent<CharacterController>();
         if (cc) cc.enabled = false;
-        // Lie down on the floor.
-        transform.rotation = Quaternion.Euler(90f, transform.eulerAngles.y, 0f);
-        transform.position += Vector3.up * 0.45f;
-        SetTint(Color.Lerp(color, new Color(0.25f, 0.25f, 0.25f), 0.55f));
+        // The KnockedOut clip lays the knight on its back with stars over the helmet (KnightAnimator).
+        if (Customizer) SetTint(Color.Lerp(color, new Color(0.35f, 0.35f, 0.4f), 0.45f));
+        else
+        {
+            transform.rotation = Quaternion.Euler(90f, transform.eulerAngles.y, 0f);
+            transform.position += Vector3.up * 0.45f;
+            SetTint(Color.Lerp(color, new Color(0.25f, 0.25f, 0.25f), 0.55f));
+        }
         if (nameLabel)
         {
             nameLabel.text = displayName + "\n(knocked out)";

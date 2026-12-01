@@ -1295,17 +1295,18 @@ public static class BuildCastle
 
     static readonly (string name, Color color)[] BotDefs =
     {
-        ("Sir Roland",   new Color(0.85f, 0.12f, 0.15f)),
-        ("Lady Mira",    new Color(0.65f, 0.3f, 0.9f)),
-        ("Brother Tuck", new Color(0.6f, 0.38f, 0.16f)),
-        ("Squire Ned",   new Color(0.2f, 0.75f, 0.25f)),
-        ("Dame Elsa",    new Color(1f, 0.55f, 0.1f)),
+        // Sallet Knight palette colours (see Docs/ArtStyle.md)
+        ("Sir Roland",   new Color32(0xe8, 0x34, 0x3f, 0xff)),
+        ("Lady Mira",    new Color32(0x8a, 0x5c, 0xf0, 0xff)),
+        ("Brother Tuck", new Color32(0xff, 0xc8, 0x3d, 0xff)),
+        ("Squire Ned",   new Color32(0x31, 0xc2, 0x6b, 0xff)),
+        ("Dame Elsa",    new Color32(0xff, 0x8a, 0x24, 0xff)),
     };
 
     static void BuildActorsAndSystems()
     {
         // Player and bots spawn in the Courtyard around the well.
-        var player = MakeCharacter("Player", "You", new Color(0.2f, 0.45f, 0.95f), new Vector3(0, 0, -6f), true);
+        var player = MakeCharacter("Player", "You", new Color32(0x2e, 0x7b, 0xf0, 0xff), new Vector3(0, 0, -6f), true);
         var bots = new GameObject("Bots");
         for (int i = 0; i < BotDefs.Length; i++)
         {
@@ -1412,19 +1413,20 @@ public static class BuildCastle
     {
         var root = new GameObject(goName);
         root.transform.position = pos;
-        var mat = Mat("Char_" + displayName.Replace(" ", ""), color);
-        var body = Prim(root.transform, "Body", PrimitiveType.Capsule, pos + Vector3.up * 0.95f, new Vector3(0.85f, 0.95f, 0.85f), mat, collider: false);
-        Prim(root.transform, "Helmet", PrimitiveType.Sphere, pos + Vector3.up * 1.75f, new Vector3(0.75f, 0.55f, 0.75f),
-            Mat("Steel", new Color(0.7f, 0.72f, 0.75f), 0.8f, 0.6f), collider: false);
-        Box(root.transform, "Visor", pos + new Vector3(0, 1.55f, 0.33f), new Vector3(0.55f, 0.22f, 0.2f),
-            Mat("Visor", new Color(0.1f, 0.12f, 0.2f), 0.2f, 0.9f)).GetComponent<Collider>().enabled = false;
-        Box(root.transform, "Plume", pos + new Vector3(0, 2.1f, -0.05f), new Vector3(0.12f, 0.35f, 0.55f), mat)
-            .GetComponent<Collider>().enabled = false;
+        // Sallet Knight visual (Assets/Prefabs/Characters/SalletKnight.prefab, built by AgentScripts/KnightSetup.cs).
+        // Bots get a random outfit; AgentScripts/KnightSetup.ApplyToScene deals them distinct cosmetics instead.
+        var knightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/SalletKnight.prefab");
+        var knight = (GameObject)PrefabUtility.InstantiatePrefab(knightPrefab, root.transform);
+        knight.name = "Knight";
+        knight.transform.localPosition = Vector3.zero;
+        var cust = knight.GetComponent<CharacterCustomizer>();
+        cust.playerColor = color;
+        if (!isPlayer) cust.Randomize(new System.Random(displayName.GetHashCode()), 0.65f);
         var camTarget = new GameObject("CamTarget").transform; camTarget.SetParent(root.transform); camTarget.position = pos + Vector3.up * 1.2f;
 
         var labelGo = new GameObject("NameLabel");
         labelGo.transform.SetParent(root.transform);
-        labelGo.transform.position = pos + Vector3.up * 2.85f;
+        labelGo.transform.position = pos + Vector3.up * 2.9f;
         var tm = labelGo.AddComponent<TextMesh>();
         var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         tm.font = font; tm.fontSize = 64; tm.characterSize = 0.06f; tm.anchor = TextAnchor.MiddleCenter;
@@ -1434,7 +1436,7 @@ public static class BuildCastle
 
         var ch = root.AddComponent<Character>();
         ch.displayName = displayName; ch.color = color; ch.isPlayer = isPlayer;
-        ch.tintRenderers = new Renderer[] { body.GetComponent<Renderer>() };
+        ch.tintRenderers = new Renderer[0];
         ch.nameLabel = tm;
 
         var blob = Prim(root.transform, "Blob Shadow", PrimitiveType.Quad, pos + Vector3.up * 0.03f, new Vector3(1.2f, 1.2f, 1f),

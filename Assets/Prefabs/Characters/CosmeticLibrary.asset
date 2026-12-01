@@ -1,0 +1,142 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80ab38f81b964754186788ec81fdbc54, type: 3}
+  m_Name: CosmeticLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::CosmeticLibrary
+  cosmetics:
+  - id: Helmet_TriplePlume
+    displayName: Triple Plume
+    slot: 0
+    parts:
+    - mesh: {fileID: 2254213097997559448, guid: 25cfc470d8d36d14f9bdbfcb97f9f955, type: 3}
+      socket: Socket_Head
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000011920928}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Helmet_Horns
+    displayName: Horns
+    slot: 0
+    parts:
+    - mesh: {fileID: -6401042231776660897, guid: 98a27f5e20ef5e940b4bfefa63fb2ae8, type: 3}
+      socket: Socket_Head
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000011920928}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Helmet_Crown
+    displayName: Crown
+    slot: 0
+    parts:
+    - mesh: {fileID: -3219811030159492503, guid: 939fd4f6038869c4faabc01a05b98c92, type: 3}
+      socket: Socket_Head
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000011920928}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Helmet_KettleHat
+    displayName: Kettle Hat
+    slot: 0
+    parts:
+    - mesh: {fileID: 347211216597479505, guid: 27abda9e5ae37134285c2a3a1ef64201, type: 3}
+      socket: Socket_Head
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000011920928}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Top_CrestTabard
+    displayName: Crest Tabard
+    slot: 1
+    parts:
+    - mesh: {fileID: 6480826358738577196, guid: 28bd714e4a22f8042bcdafe779edb72a, type: 3}
+      socket: Socket_Body
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000008940696}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Top_Chainmail
+    displayName: Chainmail
+    slot: 1
+    parts:
+    - mesh: {fileID: 3143533608557213311, guid: 6c325630fc1bb8d45a2a2f8f01efdb1f, type: 3}
+      socket: Socket_Body
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000008940696}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Top_RoyalCape
+    displayName: Royal Cape
+    slot: 1
+    parts:
+    - mesh: {fileID: 1941999658145978835, guid: f02f5f44b02abaa49ab660cc7f781db5, type: 3}
+      socket: Socket_Body
+      localPosition: {x: 0, y: 1.4210855e-14, z: -0.00000008940696}
+      localRotation: {x: 0.00000025288108, y: 0, z: 0, w: 0.99999994}
+      localScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  - id: Bottom_LeatherBoots
+    displayName: Leather Boots
+    slot: 2
+    parts:
+    - mesh: {fileID: 3865811132093129741, guid: b9deb01105511f34a9ddf10b507fd271, type: 3}
+      socket: Socket_FootL
+      localPosition: {x: 8.7422775e-10, y: 0.0000000018626449, z: -2.220446e-16}
+      localRotation: {x: 0.00000021073423, y: -1.2705493e-21, z: 1.00485916e-14, w: -0.99999994}
+      localScale: {x: 1, y: 1.0000004, z: 1.0000004}
+    - mesh: {fileID: 6305722912756070521, guid: b9deb01105511f34a9ddf10b507fd271, type: 3}
+      socket: Socket_FootR
+      localPosition: {x: 8.7422775e-10, y: 0.0000000018626449, z: -2.220446e-16}
+      localRotation: {x: 0.00000021073423, y: -1.2705493e-21, z: 1.00485916e-14, w: -0.99999994}
+      localScale: {x: 1, y: 1.0000004, z: 1.0000004}
+  - id: Bottom_GoldGreaves
+    displayName: Gold Greaves
+    slot: 2
+    parts:
+    - mesh: {fileID: 3093543403957554647, guid: cabbfd9505a988947b80c542d2bac25a, type: 3}
+      socket: Socket_FootL
+      localPosition: {x: 8.7422775e-10, y: 0.0000000018626449, z: -2.220446e-16}
+      localRotation: {x: 0.00000021073423, y: -1.2705493e-21, z: 1.00485916e-14, w: -0.99999994}
+      localScale: {x: 1, y: 1.0000004, z: 1.0000004}
+    - mesh: {fileID: -7826134223554603318, guid: cabbfd9505a988947b80c542d2bac25a, type: 3}
+      socket: Socket_FootR
+      localPosition: {x: 8.7422775e-10, y: 0.0000000018626449, z: -2.220446e-16}
+      localRotation: {x: 0.00000021073423, y: -1.2705493e-21, z: 1.00485916e-14, w: -0.99999994}
+      localScale: {x: 1, y: 1.0000004, z: 1.0000004}
+  - id: Item_WoodenSword
+    displayName: Wooden Sword
+    slot: 3
+    parts:
+    - mesh: {fileID: 918671073178859377, guid: 79c0aa666fbac1549bacf37ada1eb0ed, type: 3}
+      socket: Socket_HandR
+      localPosition: {x: -0.00000002365894, y: -0.000000010593509, z: -0.00000009590936}
+      localRotation: {x: -0.000000084293674, y: 0.00000014935226, z: 0.000000013898067, w: -0.9999999}
+      localScale: {x: 1.0000002, y: 1.0000004, z: 1.0000002}
+  - id: Item_RoundShield
+    displayName: Round Shield
+    slot: 3
+    parts:
+    - mesh: {fileID: -1967491852177839053, guid: 3b5527f7204b06a409915ce701e24e99, type: 3}
+      socket: Socket_HandL
+      localPosition: {x: 0.00000002365894, y: -0.000000010593509, z: -0.00000009590936}
+      localRotation: {x: -0.000000084293674, y: -0.00000014935226, z: -0.000000013898067, w: -0.9999999}
+      localScale: {x: 1.0000002, y: 1.0000004, z: 1.0000002}
+  - id: Item_Lantern
+    displayName: Lantern
+    slot: 3
+    parts:
+    - mesh: {fileID: 1954379239056771608, guid: 59933fbc3fa2de244b6215eb8ab111da, type: 3}
+      socket: Socket_HandL
+      localPosition: {x: 0.00000002365894, y: -0.000000010593509, z: -0.00000009590936}
+      localRotation: {x: -0.000000084293674, y: -0.00000014935226, z: -0.000000013898067, w: -0.9999999}
+      localScale: {x: 1.0000002, y: 1.0000004, z: 1.0000002}
+  - id: Item_Banner
+    displayName: Banner
+    slot: 3
+    parts:
+    - mesh: {fileID: -3682323194255900532, guid: 3e98cf4ca2020904b93d19d12547cadc, type: 3}
+      socket: Socket_HandR
+      localPosition: {x: -0.00000002365894, y: -0.000000010593509, z: -0.00000009590936}
+      localRotation: {x: -0.000000084293674, y: 0.00000014935226, z: 0.000000013898067, w: -0.9999999}
+      localScale: {x: 1.0000002, y: 1.0000004, z: 1.0000002}
