@@ -95,6 +95,34 @@ public abstract class MiniGame : MonoBehaviour
         return img;
     }
 
+    static System.Collections.Generic.Dictionary<string, Sprite> art;
+
+    /// <summary>Illustrated chore sprite from Resources/UI/ChoreArt (built by AgentScripts/BuildChoreArt.cs).</summary>
+    public static Sprite ArtSprite(string name)
+    {
+        if (art == null)
+        {
+            art = new System.Collections.Generic.Dictionary<string, Sprite>();
+            foreach (var s in Resources.LoadAll<Sprite>("UI/ChoreArt")) art[s.name] = s;
+        }
+        return art.TryGetValue(name, out var sp) ? sp : null;
+    }
+
+    /// <summary>Decoration drawn with chore art (tint multiplies the sprite; white = as drawn).</summary>
+    protected Image Art(Transform parent, string name, string sprite, Vector2 pos, Vector2 size, Color? tint = null)
+    {
+        var img = Deco(parent, name, tint ?? Color.white, pos, size, ArtSprite(sprite));
+        return img;
+    }
+
+    /// <summary>Rounded navy meter frame (gauges).</summary>
+    protected Image Meter(Transform parent, string name, Vector2 pos, Vector2 size)
+    {
+        var img = Deco(parent, name, Candy.Navy, pos, size, Candy.S("RR16"));
+        img.type = Image.Type.Sliced;
+        return img;
+    }
+
     protected TMP_Text DecoText(Transform parent, string text, int size, Color c, Vector2 pos, Vector2 sizeDelta)
     {
         return UIKit.CLabel(parent, text, size, c, pos, sizeDelta, true);

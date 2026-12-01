@@ -29,9 +29,10 @@ public class CopyScrollGame : MiniGame
     protected override void Build()
     {
         EnablePointer();
-        Deco(area, "Parchment", new Color(0.9f, 0.84f, 0.68f), BoxCenter, new Vector2(460, 420));
+        Art(area, "Parchment", "parchment", BoxCenter, new Vector2(500, 456));
         title = DecoText(area, "", 34, new Color(1f, 0.9f, 0.7f), new Vector2(0, 300), new Vector2(600, 50));
-        quill = Deco(area, "Quill", new Color(0.15f, 0.12f, 0.3f), new Vector2(-600, 0), new Vector2(22, 22), UIKit.Circle).rectTransform;
+        quill = Art(area, "Quill", "quill", new Vector2(-600, 0), new Vector2(70, 105)).rectTransform;
+        quill.pivot = new Vector2(0.06f, 0.02f);          // the nib sits on the pointer
         var pool = new List<char>(Glyphs.Keys);
         for (int i = 0; i < 3; i++) { int k = Random.Range(0, pool.Count); letters.Add(pool[k]); pool.RemoveAt(k); }
         ShowLetter();
@@ -63,6 +64,7 @@ public class CopyScrollGame : MiniGame
     {
         quill.anchoredPosition = p;
         if (next >= Checkpoints.Count || Vector2.Distance(p, Checkpoints[next]) > HitRadius) return;
+        quill.SetAsLastSibling();
         dots[next].color = new Color(0.12f, 0.08f, 0.25f);
         dots[next].rectTransform.sizeDelta = Vector2.one * 24;
         next++;

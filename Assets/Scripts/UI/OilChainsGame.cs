@@ -11,6 +11,8 @@ public class OilChainsGame : MiniGame
     RectTransform can;
     bool dragging;
 
+    static readonly Color Rusty = new Color(0.72f, 0.5f, 0.4f);
+
     protected override void Build()
     {
         EnablePointer();
@@ -22,9 +24,8 @@ public class OilChainsGame : MiniGame
             for (int k = (s == 1 ? 0 : 1); k <= n; k++) Links.Add(Vector2.Lerp(path[s - 1], path[s], k / (float)n));
         }
         foreach (var l in Links)
-            linkImgs.Add(Deco(area, "Link", new Color(0.35f, 0.35f, 0.38f), l, new Vector2(38, 28), UIKit.Circle));
-        can = Deco(area, "Oil Can", new Color(0.7f, 0.55f, 0.15f), Links[0] + new Vector2(-30, -70), new Vector2(70, 60)).rectTransform;
-        Deco(can, "Spout", new Color(0.5f, 0.4f, 0.1f), new Vector2(40, 30), new Vector2(40, 12));
+            linkImgs.Add(Art(area, "Link", "link", l, new Vector2(46, 34), Rusty));
+        can = Art(area, "Oil Can", "oilcan", Links[0] + new Vector2(-30, -70), new Vector2(110, 88)).rectTransform;
     }
 
     protected override void OnDown(Vector2 p)
@@ -39,7 +40,7 @@ public class OilChainsGame : MiniGame
         can.anchoredPosition = p + new Vector2(-30, -30);
         while (next < Links.Count && Vector2.Distance(p, Links[next]) < 40f)
         {
-            linkImgs[next].color = new Color(0.9f, 0.65f, 0.15f);
+            linkImgs[next].color = new Color(1f, 0.85f, 0.45f);        // oiled: gleams gold
             next++;
             SetProgress(next / (float)Links.Count);
         }

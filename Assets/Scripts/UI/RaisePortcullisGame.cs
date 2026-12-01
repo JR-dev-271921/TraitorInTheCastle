@@ -13,15 +13,14 @@ public class RaisePortcullisGame : MiniGame
     {
         EnablePointer();
         hint.text = "Hold the crank handle and spin it round";
-        var frame = Deco(area, "Gate Frame", new Color(0.25f, 0.22f, 0.2f), new Vector2(230, 40), new Vector2(380, 420));
-        Deco(frame.transform, "Opening", new Color(0.05f, 0.05f, 0.08f), Vector2.zero, new Vector2(320, 380));
-        gate = Deco(frame.transform, "Portcullis", new Color(0.3f, 0.3f, 0.34f), Vector2.zero, new Vector2(320, 380)).rectTransform;
-        for (int i = 0; i < 7; i++) Deco(gate, "Bar", new Color(0.55f, 0.55f, 0.6f), new Vector2(-150 + i * 50, 0), new Vector2(14, 380));
-        for (int i = 0; i < 4; i++) Deco(gate, "Rail", new Color(0.55f, 0.55f, 0.6f), new Vector2(0, -150 + i * 100), new Vector2(320, 12));
-        wheel = Deco(area, "Crank Wheel", new Color(0.45f, 0.3f, 0.15f), Crank, new Vector2(260, 260), UIKit.Circle).rectTransform;
-        Deco(wheel, "Hub", new Color(0.25f, 0.15f, 0.08f), Vector2.zero, new Vector2(60, 60), UIKit.Circle);
-        Deco(wheel, "Spoke", new Color(0.25f, 0.15f, 0.08f), Vector2.zero, new Vector2(240, 18));
-        Deco(wheel, "Handle", new Color(0.85f, 0.75f, 0.5f), new Vector2(105, 0), new Vector2(50, 50), UIKit.Circle);
+        var frame = Deco(area, "Gate Frame", new Color(0, 0, 0, 0), new Vector2(230, 40), new Vector2(380, 420));
+        Deco(frame.transform, "Opening", new Color(0.09f, 0.07f, 0.16f), new Vector2(0, -10), new Vector2(320, 380));
+        var mask = Deco(frame.transform, "Gate Mask", Color.white, new Vector2(0, -10), new Vector2(320, 380));
+        mask.gameObject.AddComponent<UnityEngine.UI.RectMask2D>(); mask.color = new Color(0, 0, 0, 0);
+        gate = Art(mask.transform, "Portcullis", "portcullis", Vector2.zero, new Vector2(320, 400)).rectTransform;
+        Art(frame.transform, "Stone Arch", "stonearch", Vector2.zero, new Vector2(380, 420));
+        wheel = Art(area, "Crank Wheel", "wheel", Crank, new Vector2(260, 260)).rectTransform;
+        Art(wheel, "Handle", "knob", new Vector2(105, 0), new Vector2(54, 54));
     }
 
     protected override void OnDown(Vector2 p)

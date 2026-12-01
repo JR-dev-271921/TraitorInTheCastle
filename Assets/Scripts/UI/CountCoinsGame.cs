@@ -22,14 +22,14 @@ public class CountCoinsGame : MiniGame
         int pick = Random.Range(3, 6);
         for (int i = 0; i < pick; i++) Target += Values[idx[i]];
 
-        Deco(area, "Purse", new Color(0.45f, 0.28f, 0.14f), new Vector2(330, 60), new Vector2(200, 220), UIKit.Circle);
-        totalText = DecoText(area, "", 40, Color.white, new Vector2(330, 60), new Vector2(240, 120));
+        Art(area, "Purse", "purse", new Vector2(330, 60), new Vector2(220, 240));
+        totalText = DecoText(area, "", 40, Color.white, new Vector2(330, -100), new Vector2(240, 120));
         DecoText(area, $"Put exactly {Target} gold in the purse", 38, new Color(1f, 0.85f, 0.3f), new Vector2(0, 270), new Vector2(900, 50));
         for (int i = 0; i < Values.Length; i++)
         {
             var c = new Coin { value = Values[i], pos = new Vector2(-380 + (i % 5) * 140, 150 - (i / 5) * 190) };
             float size = 70 + c.value * 4;
-            c.img = Deco(area, "Coin", c.value >= 10 ? new Color(1f, 0.82f, 0.25f) : c.value >= 5 ? new Color(0.85f, 0.85f, 0.9f) : new Color(0.8f, 0.5f, 0.25f), c.pos, Vector2.one * size, UIKit.Circle);
+            c.img = Art(area, "Coin", "coin", c.pos, Vector2.one * size, c.value >= 10 ? new Color(1f, 0.8f, 0.25f) : c.value >= 5 ? new Color(0.92f, 0.94f, 1f) : new Color(0.95f, 0.58f, 0.32f));
             c.label = DecoText(area, c.value.ToString(), 36, new Color(0.25f, 0.15f, 0.05f), c.pos, new Vector2(100, 60));
             coins.Add(c);
         }

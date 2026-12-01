@@ -33,7 +33,7 @@ public class HomeScreen : MonoBehaviour
     Image fade;
     TMP_Text toast;
     float toastTimer;
-    CharacterCustomizer playerHome, playerLobby;
+    CharacterCustomizer playerHome, playerLobby, prankster;
     readonly List<CandyButton> tabs = new List<CandyButton>();
     int tab;
     RenderTexture previewRT;
@@ -60,7 +60,7 @@ public class HomeScreen : MonoBehaviour
     bool lobbyBusy;
     CanvasGroup lobbyGroup;
     TMP_Text countText, timerText;
-    RectTransform timerPill, closedCard;
+    RectTransform timerPill, closedCard, askCard;
     CandyButton startButton;
 
     /// <summary>Knights currently in the lobby (the host counts).</summary>
@@ -101,6 +101,8 @@ public class HomeScreen : MonoBehaviour
         fade.raycastTarget = false;
         ShowHome(false);
         StartCoroutine(FadeIn());
+        // runs on the prankster itself, so switching menus (StopAllCoroutines here) doesn't cancel it
+        if (prankster && playerHome) prankster.StartCoroutine(Pranks(prankster, playerHome));
     }
 
     void Update()
@@ -140,7 +142,7 @@ public class HomeScreen : MonoBehaviour
         if (homeSlots.Length >= 5)
         {
             playerHome = Spawn(homeSlots[0], PlayerProfile.Color, PlayerProfile.Helmet, PlayerProfile.Top, PlayerProfile.Bottom, PlayerProfile.Item);
-            Spawn(homeSlots[1], Candy.H("e8343f"), "Helmet_Horns", "Top_RoyalCape", "", "Item_WoodenSword");
+            prankster = Spawn(homeSlots[1], Candy.H("e8343f"), "Helmet_Horns", "Top_RoyalCape", "", "Item_WoodenSword");
             Spawn(homeSlots[2], Candy.H("ff6fae"), "Helmet_TriplePlume", "Top_CrestTabard", "Bottom_GoldGreaves", "");
             Spawn(homeSlots[3], Candy.H("e9edf5"), "Helmet_KettleHat", "Top_Chainmail", "Bottom_LeatherBoots", "Item_RoundShield");
             Spawn(homeSlots[4], Candy.H("31c26b"), "", "", "Bottom_LeatherBoots", "Item_Lantern", KnightAnimator.Wave);
@@ -216,6 +218,53 @@ public class HomeScreen : MonoBehaviour
         var t = Candy.Text(rt, name, 44, host ? Candy.GoldText : Color.white, TextAlignmentOptions.Left);
         t.margin = new Vector4(dot + 30, 0, 16, 0);
         return go;
+    }
+
+    // ------------------------------------------------------------------ Home prank
+    /// <summary>The horned knight tiptoes behind the player's knight and pokes it in the backside with his wooden sword.</summary>
+    static IEnumerator Pranks(CharacterCustomizer prank, CharacterCustomizer victim)
+    {
+        var pt = prank.transform; var vt = victim.transform;
+        var pa = prank.GetComponent<KnightAnimator>(); var va = victim.GetComponent<KnightAnimator>();
+        Vector3 home = pt.position; var homeRot = pt.rotation; var vRot = vt.rotation;
+        yield return new WaitForSeconds(3.5f);
+        while (true)
+        {
+            var behind = vt.position + vt.forward * -1.15f + vt.right * 0.25f;      // just behind the player's knight
+            yield return Walk(pt, behind, 1.1f);                                    // tiptoe
+            var d = vt.position - pt.position; d.y = 0;
+            pt.rotation = Quaternion.LookRotation(d);
+            yield return new WaitForSeconds(0.4f);                                  // sneaky pause...
+            pa.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);    // poke!
+            yield return new WaitForSeconds(KnightAnimator.AttackHit);
+            prank.StartCoroutine(Yelp(vt, va, vRot));
+            yield return new WaitForSeconds(KnightAnimator.AttackLength - KnightAnimator.AttackHit);
+            yield return Walk(pt, home, 5.2f);                                      // run for it
+            pt.rotation = homeRot;
+            pa.PlayOverride(KnightAnimator.Wave, 1.6f);                             // who, me?
+            yield return new WaitForSeconds(Random.Range(7f, 11f));
+        }
+    }
+
+    static IEnumerator Yelp(Transform vt, KnightAnimator va, Quaternion faceRot)
+    {
+        var mark = Candy.NameTag(vt, "<color=#ff5a64>!?</color>", Color.white, new Vector3(0, 2.6f, 0), 11f);
+        va.PlayOverride(KnightAnimator.Cheer, 0.6f);                                // arms flung up
+        var p0 = vt.position;
+        var back = faceRot * Quaternion.Euler(0, 180, 0);
+        for (float t = 0; t < 0.5f; t += Time.deltaTime)
+        {
+            float k = t / 0.5f;
+            vt.position = p0 + Vector3.up * Mathf.Sin(Mathf.PI * k) * 0.6f;
+            vt.rotation = Quaternion.Slerp(faceRot, back, Mathf.SmoothStep(0, 1, k));   // spins round to see who did it
+            yield return null;
+        }
+        vt.position = p0;
+        va.PlayOverride(KnightAnimator.Tremble, 0.9f);                              // fuming
+        yield return new WaitForSeconds(0.9f);
+        Object.Destroy(mark.gameObject);
+        for (float t = 0; t < 0.35f; t += Time.deltaTime) { vt.rotation = Quaternion.Slerp(back, faceRot, t / 0.35f); yield return null; }
+        vt.rotation = faceRot;
     }
 
     // ------------------------------------------------------------------ Home UI
@@ -379,10 +428,20 @@ public class HomeScreen : MonoBehaviour
         // "Lobby closed" card (guards cleared the hall)
         closedCard = (RectTransform)Candy.Card(root, "LobbyClosed", Candy.PanelNavy, UIKit.C, new Vector2(0, -40), new Vector2(1120, 360)).parent;
         Candy.Ribbon(closedCard, "LOBBY CLOSED", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 50), new Vector2(640, 120), 64);
-        var msg = Candy.TextAt(closedCard, "Not enough knights answered the call in time.\nThe guards cleared the hall! Back to the castle gates...",
+        var msg = Candy.TextAt(closedCard, "Nobody else came... the guards decided you were spies!\nThe lobby is closed. Back to the castle gates...",
             40, UIKit.C, new Vector2(0, -20), new Vector2(1040, 200));
         msg.textWrappingMode = TextWrappingModes.Normal;
         closedCard.gameObject.SetActive(false);
+
+        // the guards' question (first timeout)
+        askCard = (RectTransform)Candy.Card(root, "GuardsAsk", Candy.PanelNavy, new Vector2(0.5f, 0), new Vector2(-240, 70), new Vector2(1180, 400)).parent;
+        Candy.Ribbon(askCard, "THE GUARDS ASK", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 50), new Vector2(620, 116), 60);
+        var q = Candy.TextAt(askCard, $"\"Sir {PlayerProfile.Name}, your companions are late.\nWill they come?\"", 46, new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(1100, 130));
+        q.textWrappingMode = TextWrappingModes.Normal;
+        Candy.TextAt(askCard, "If nobody comes, the guards will grow suspicious...", 30, new Vector2(0.5f, 1), new Vector2(0, -214), new Vector2(1100, 44), color: Candy.H("ffb3b8"));
+        Candy.Button(askCard, CandyStyle.Green, "YES, WAIT 30s", "clock", new Vector2(0.5f, 0), new Vector2(-250, 30), new Vector2(460, 104), () => AnswerGuards(true), 44, false, "Guards Yes");
+        Candy.Button(askCard, CandyStyle.Red, "LEAVE", "back", new Vector2(0.5f, 0), new Vector2(250, 30), new Vector2(360, 104), () => AnswerGuards(false), 44, false, "Guards Leave");
+        askCard.gameObject.SetActive(false);
         SelectTab(0);
     }
 
@@ -518,6 +577,7 @@ public class HomeScreen : MonoBehaviour
         homeUI.gameObject.SetActive(true);
         lobbyUI.gameObject.SetActive(false);
         closedCard.gameObject.SetActive(false);
+        askCard.gameObject.SetActive(false);
         lobbyBusy = false;
         SetCam(homeCamPose);
         if (animate) StartCoroutine(FadeIn());
@@ -548,6 +608,7 @@ public class HomeScreen : MonoBehaviour
         lobbyGroup.interactable = true;
         lobbyGroup.alpha = 1f;
         closedCard.gameObject.SetActive(false);
+        askCard.gameObject.SetActive(false);
         timerPill.gameObject.SetActive(true);
         foreach (var k in lobbyKnights)
         {
@@ -580,34 +641,106 @@ public class HomeScreen : MonoBehaviour
     {
         float t0 = Time.time, acc = 0f;
         foreach (var k in lobbyKnights)
-            if (!k.host) { acc += Random.Range(3f, 20f); k.joinAt = acc; }     // ~1 in 6 lobbies won't fill in time
-        bool decided = false;
+            if (!k.host) { acc += Random.Range(3f, 20f); k.joinAt = acc; }     // some lobbies won't fill in time
+        StartCoroutine(Arrivals(t0));
+        int chance = 0;
+        float deadline = Time.time + lobbyTimeout;
+        bool ready = false;
+        while (true)
+        {
+            UpdateCount();
+            if (!ready && LobbyCount >= MinKnights)
+            {
+                ready = true;
+                timerPill.gameObject.SetActive(false);
+                Toast("The party is ready! Press START.");
+            }
+            if (!ready)
+            {
+                int left = Mathf.Max(0, Mathf.CeilToInt(deadline - Time.time));
+                timerText.text = (chance == 0 ? "Waiting for knights: " : "Last chance: ") + $"{LobbyCount}/{MinKnights}   {left}s";
+                if (Time.time >= deadline)
+                {
+                    timerPill.gameObject.SetActive(false);
+                    if (chance == 0)
+                    {
+                        chance = 1;
+                        yield return GuardsAsk();
+                        if (LobbyCount >= MinKnights) continue;
+                        if (!askedWait) { ShowHome(true); yield break; }
+                        deadline = Time.time + lobbyTimeout;
+                        timerPill.gameObject.SetActive(true);
+                    }
+                    else
+                    {
+                        yield return GuardsCloseLobby();
+                        yield break;
+                    }
+                }
+            }
+            yield return null;
+        }
+    }
+
+    IEnumerator Arrivals(float t0)
+    {
         while (true)
         {
             float el = Time.time - t0;
             foreach (var k in lobbyKnights)
                 if (!k.joined && el >= k.joinAt) { k.joined = true; StartCoroutine(Join(k)); }
-            UpdateCount();
-            if (!decided)
-            {
-                int left = Mathf.Max(0, Mathf.CeilToInt(lobbyTimeout - el));
-                timerText.text = $"Waiting for knights: {LobbyCount}/{MinKnights}   {left}s";
-                if (LobbyCount >= MinKnights)
-                {
-                    decided = true;
-                    timerPill.gameObject.SetActive(false);
-                    Toast("The party is ready! Press START.");
-                }
-                else if (el >= lobbyTimeout)
-                {
-                    decided = true;
-                    timerPill.gameObject.SetActive(false);
-                    yield return GuardsCloseLobby();
-                    yield break;
-                }
-            }
             yield return null;
         }
+    }
+
+    bool askedWait, askAnswered;
+    readonly List<Coroutine> guardReturns = new List<Coroutine>();
+
+    void StopGuardReturns()
+    {
+        foreach (var c in guardReturns) if (c != null) StopCoroutine(c);
+        guardReturns.Clear();
+    }
+
+    /// <summary>First timeout: the guards come over and ask the host whether the others are coming.</summary>
+    IEnumerator GuardsAsk()
+    {
+        lobbyGroup.interactable = false;
+        askAnswered = false;                                  // before walking over: an early tap still counts
+        var host = lobbyKnights.Find(k => k.host);
+        Toast("The guards approach...");
+        var walks = new List<Coroutine>();
+        for (int i = 0; i < guards.Count; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            var spot = host.t.position + new Vector3(side * 1.9f, 0, 0.6f);
+            walks.Add(StartCoroutine(WalkAndFace(guards[i].transform, spot, host.t.position)));
+        }
+        foreach (var w in walks) yield return w;
+
+        askCard.gameObject.SetActive(true);
+        while (!askAnswered && LobbyCount < MinKnights) yield return null;
+        if (!askAnswered) { askedWait = true; Toast("A knight arrives just in time!"); }
+        askCard.gameObject.SetActive(false);
+        lobbyGroup.interactable = true;
+        StopGuardReturns();
+        for (int i = 0; i < guards.Count; i++)
+            guardReturns.Add(StartCoroutine(WalkAndFace(guards[i].transform, guardSlots[i].position, guardSlots[i].position + Vector3.back)));
+        if (askedWait && askAnswered) Toast("\"Very well. 30 more seconds... then we grow suspicious.\"");
+    }
+
+    IEnumerator WalkAndFace(Transform t, Vector3 spot, Vector3 look)
+    {
+        yield return WalkAround(t, spot, 3.4f);
+        var d = look - t.position; d.y = 0;
+        if (d.sqrMagnitude > 0.01f) t.rotation = Quaternion.LookRotation(d);
+    }
+
+    /// <summary>Answer the guards (buttons, and a test hook): true = wait 30 s more, false = leave the lobby.</summary>
+    public void AnswerGuards(bool wait)
+    {
+        askedWait = wait;
+        askAnswered = true;
     }
 
     /// <summary>Test hook: nobody else will turn up (forces the guards to close the lobby).</summary>
@@ -676,7 +809,8 @@ public class HomeScreen : MonoBehaviour
         lobbyBusy = true;
         lobbyGroup.interactable = false;
         UpdateCount();
-        Toast("Time's up! The guards are coming...");
+        Toast("\"Nobody came... SPIES!\" The guards grow suspicious!");
+        StopGuardReturns();                                    // a guard still walking back to his post turns round
         var victims = lobbyKnights.FindAll(k => k.joined);
         var strikes = new List<Coroutine>();
         // one guard per knight (two at most); with a lone knight the other guard keeps watch at the door
@@ -716,7 +850,7 @@ public class HomeScreen : MonoBehaviour
 
         var pike = FindDeep(gt, "COS_Item_Pike");
         var mf = pike ? pike.GetComponent<MeshFilter>() : null;
-        var chest = v.t.position + Vector3.up * 0.85f;
+        var chest = v.t.position + Vector3.up * 0.9f;
         if (!pike || !mf)
         {   // no pike: plain stab with the hand
             g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
@@ -727,50 +861,43 @@ public class HomeScreen : MonoBehaviour
             yield break;
         }
 
-        var lp0 = pike.localPosition; var lr0 = pike.localRotation;
-        var r0 = pike.rotation;
-        var axisL = Quaternion.Inverse(r0) * Vector3.up;                 // pike axis in its own space (held upright)
-        var bnd = mf.sharedMesh.bounds;
-        var ax = new Vector3(Mathf.Abs(axisL.x), Mathf.Abs(axisL.y), Mathf.Abs(axisL.z));
-        var tipL = bnd.center + axisL * Vector3.Dot(bnd.extents, ax);
-        float scale = pike.lossyScale.x;
-        var hand = pike.parent;
         var gp0 = gt.position;
+        var aimer = g.GetComponent<PikeAimer>();
+        if (!aimer) aimer = g.gameObject.AddComponent<PikeAimer>();
+        aimer.Setup(pike);
+        aimer.target = chest; aimer.dir = dir;
+        // tip `pen` metres past the chest (negative = still outside), through the animated hand; applied in LateUpdate
+        void Aim(float pen, float blend) { aimer.pen = pen; aimer.blend = blend; aimer.active = true; }
 
-        // places the pike so its tip is `pen` metres past the chest (negative = still outside), through the hand
-        void Aim(float pen, float blend)
+        // synced to the Attack clip: wind-up (0-0.42 s) lifts the hand, thrust in at 0.42 s, held, pulled out at 0.83 s
+        g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+        const float pen0 = -1.0f, pen1 = 0.65f;                       // tip 1 m short of the chest -> out of the back
+        float t0 = Time.time;
+        float T() => Time.time - t0;
+        while (T() < 0.28f) { Aim(pen0, Mathf.SmoothStep(0, 1, T() / 0.28f)); yield return null; }
+        while (T() < 0.42f)                                            // thrust
         {
-            pike.localPosition = lp0; pike.localRotation = lr0;            // animated hold pose
-            var held = pike.rotation; var heldPos = pike.position;
-            var tip = chest + dir * pen;
-            var d = (tip - hand.position).normalized;
-            var rot = Quaternion.FromToRotation(r0 * axisL, d) * r0;
-            var pos = tip - rot * (tipL * scale);
-            pike.SetPositionAndRotation(Vector3.Lerp(heldPos, pos, blend), Quaternion.Slerp(held, rot, blend));
-        }
-
-        for (float t = 0; t < 0.4f; t += Time.deltaTime) { Aim(-1.1f, Mathf.SmoothStep(0, 1, t / 0.4f)); yield return null; }
-        for (float t = 0; t < 0.14f; t += Time.deltaTime)                  // thrust
-        {
-            float k = t / 0.14f;
+            float k = (T() - 0.28f) / 0.14f;
             gt.position = gp0 + dir * 0.4f * k;
-            Aim(Mathf.Lerp(-1.1f, 0.35f, k), 1f);
+            Aim(Mathf.Lerp(pen0, pen1, k), 1f);
             yield return null;
         }
-        v.a.DieAfter(0.75f);                                               // shudders while run through
+        v.a.DieAfter(KnightAnimator.AttackPull - 0.42f + 0.25f);        // shudders while run through, falls once it is out
         Blood.Spray(chest, -dir, 0.7f);
-        for (float t = 0; t < 0.7f; t += Time.deltaTime) { Aim(0.35f, 1f); yield return null; }
+        while (T() < KnightAnimator.AttackPull) { gt.position = gp0 + dir * 0.4f; Aim(pen1, 1f); yield return null; }
         v.tag.SetActive(false);
         Blood.Spawn(v.t.position, -dir, v.slot.position.y, 1.5f);           // pulled out
-        for (float t = 0; t < 0.25f; t += Time.deltaTime)
+        float tp = T();
+        while (T() < tp + 0.25f)
         {
-            float k = t / 0.25f;
+            float k = (T() - tp) / 0.25f;
             gt.position = gp0 + dir * 0.4f * (1 - k);
-            Aim(Mathf.Lerp(0.35f, -1.1f, k), 1f);
+            Aim(Mathf.Lerp(pen1, pen0, k), 1f);
             yield return null;
         }
-        for (float t = 0; t < 0.4f; t += Time.deltaTime) { Aim(-1.1f, 1f - Mathf.SmoothStep(0, 1, t / 0.4f)); yield return null; }
-        pike.localPosition = lp0; pike.localRotation = lr0;
+        float tr = T();
+        while (T() < tr + 0.35f) { Aim(pen0, 1f - Mathf.SmoothStep(0, 1, (T() - tr) / 0.35f)); yield return null; }
+        aimer.Release();
     }
 
     public void StartMatch()

@@ -13,11 +13,11 @@ public class RaiseBannerGame : MiniGame
     {
         EnablePointer();
         hint.text = "Swipe UP to pull the rope!";
-        Deco(area, "Pole", new Color(0.45f, 0.3f, 0.15f), new Vector2(150, 40), new Vector2(18, 480));
-        Deco(area, "Pole Top", new Color(0.9f, 0.75f, 0.3f), new Vector2(150, 285), new Vector2(34, 34), UIKit.Circle);
-        Deco(area, "Rope", new Color(0.85f, 0.8f, 0.65f), new Vector2(-150, 40), new Vector2(8, 480));
-        banner = Deco(area, "Banner", new Color(0.7f, 0.1f, 0.1f), new Vector2(225, -150), new Vector2(130, 100)).rectTransform;
-        Deco(banner, "Crest", new Color(0.95f, 0.8f, 0.3f), Vector2.zero, new Vector2(46, 46), UIKit.Circle);
+        Art(area, "Pole", "pole", new Vector2(150, 40), new Vector2(26, 480));
+        Art(area, "Pole Top", "finial", new Vector2(150, 288), new Vector2(42, 42));
+        Art(area, "Rope", "rope", new Vector2(-150, 40), new Vector2(18, 480));
+        banner = Art(area, "Banner", "banner", new Vector2(225, -150), new Vector2(136, 106)).rectTransform;
+        Art(banner, "Crest", "crest", new Vector2(0, 10), new Vector2(48, 48));
         DecoText(area, "^\n^\n^", 46, new Color(1, 1, 1, 0.6f), new Vector2(-150, 40), new Vector2(80, 200));
     }
 

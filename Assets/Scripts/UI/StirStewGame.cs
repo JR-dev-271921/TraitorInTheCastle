@@ -14,16 +14,17 @@ public class StirStewGame : MiniGame
     protected override void Build()
     {
         hint.text = "Swirl your finger around the pot 3 times";
-        var potImg = UIKit.CImage(area, "Pot", new Color(0.16f, 0.16f, 0.18f), new Vector2(0, 40), new Vector2(430, 430), UIKit.Circle);
+        var potImg = UIKit.CImage(area, "Pot", Color.white, new Vector2(0, 40), new Vector2(460, 430), ArtSprite("cauldron"));
         pot = potImg.rectTransform;
-        var stew = UIKit.CImage(pot, "Stew", new Color(0.55f, 0.32f, 0.14f), Vector2.zero, new Vector2(370, 370), UIKit.Circle);
+        var stew = UIKit.CImage(pot, "Stew", Color.white, Vector2.zero, new Vector2(350, 350), ArtSprite("stew"));
         stew.raycastTarget = false;
-        swirl = UIKit.CImage(stew.transform, "Swirl", new Color(0.72f, 0.48f, 0.22f), new Vector2(0, 90), new Vector2(110, 110), UIKit.Circle).rectTransform;
+        swirl = UIKit.CImage(stew.transform, "Swirl", Color.white, new Vector2(0, 0), new Vector2(260, 260), ArtSprite("swirl")).rectTransform;
         swirl.GetComponent<Image>().raycastTarget = false;
         swirl.pivot = UIKit.C;
-        var carrot = UIKit.CImage(stew.transform, "Carrot", new Color(0.95f, 0.5f, 0.1f), new Vector2(-80, -70), new Vector2(50, 50), UIKit.Circle);
+        var carrot = UIKit.CImage(swirl, "Carrot", Color.white, new Vector2(-80, -70), new Vector2(54, 54), ArtSprite("carrot"));
+        UIKit.CImage(swirl, "Carrot", Color.white, new Vector2(90, 40), new Vector2(46, 46), ArtSprite("carrot")).raycastTarget = false;
         carrot.raycastTarget = false;
-        spoon = UIKit.CImage(pot, "Spoon", new Color(0.88f, 0.74f, 0.48f), new Vector2(0, 130), new Vector2(80, 80), UIKit.Circle).rectTransform;
+        spoon = UIKit.CImage(pot, "Spoon", Color.white, new Vector2(0, 130), new Vector2(110, 110), ArtSprite("ladle")).rectTransform;
         spoon.GetComponent<Image>().raycastTarget = false;
         UIKit.Relay(potImg.gameObject, e => { hasLast = false; StirAt(Local(pot, e)); }, e => StirAt(Local(pot, e)));
     }

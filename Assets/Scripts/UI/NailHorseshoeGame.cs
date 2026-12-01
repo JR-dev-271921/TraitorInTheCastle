@@ -15,13 +15,12 @@ public class NailHorseshoeGame : MiniGame
     {
         EnablePointer();
         hint.text = "Tap when the hammer is over the nail!";
-        Deco(area, "Hoof", new Color(0.3f, 0.2f, 0.12f), new Vector2(0, -20), new Vector2(380, 200), UIKit.Circle);
-        Deco(area, "Horseshoe", new Color(0.55f, 0.55f, 0.6f), new Vector2(0, -20), new Vector2(300, 160), UIKit.Circle);
-        Deco(area, "Horseshoe Gap", new Color(0.3f, 0.2f, 0.12f), new Vector2(0, -40), new Vector2(200, 120), UIKit.Circle);
-        nailHead = Deco(area, "Nail", new Color(0.8f, 0.8f, 0.85f), new Vector2(0, 80), new Vector2(26, 60)).rectTransform;
-        Deco(area, "Track", new Color(0, 0, 0, 0.5f), new Vector2(0, 210), new Vector2(TrackHalf * 2 + 40, 34));
-        Deco(area, "Hit Zone", new Color(0.3f, 0.8f, 0.3f, 0.85f), new Vector2(0, 210), new Vector2(ZoneHalf * 2, 34));
-        marker = Deco(area, "Hammer", new Color(0.85f, 0.85f, 0.9f), new Vector2(0, 245), new Vector2(40, 90)).rectTransform;
+        Art(area, "Hoof", "hoof", new Vector2(0, -20), new Vector2(390, 205));
+        Art(area, "Horseshoe", "horseshoe", new Vector2(0, -20), new Vector2(310, 166));
+        nailHead = Art(area, "Nail", "nail", new Vector2(0, 80), new Vector2(30, 70)).rectTransform;
+        Meter(area, "Track", new Vector2(0, 210), new Vector2(TrackHalf * 2 + 40, 34));
+        Deco(area, "Hit Zone", new Color(0.3f, 0.8f, 0.3f, 0.9f), new Vector2(0, 210), new Vector2(ZoneHalf * 2, 24), Candy.S("RR16")).type = Image.Type.Sliced;
+        marker = Art(area, "Hammer", "hammer", new Vector2(0, 245), new Vector2(56, 112)).rectTransform;
     }
 
     void Update()

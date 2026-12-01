@@ -25,8 +25,11 @@ public class RingBellsGame : MiniGame
         {
             int n = i;
             var b = UIKit.CButton(area, new[] { "I", "II", "III", "IV" }[i], 48, BellColors[i],
-                new Vector2(-330 + i * 220, 60), new Vector2(180, 180), () => Press(n), UIKit.Circle);
+                new Vector2(-330 + i * 220, 60), new Vector2(190, 190), () => Press(n), ArtSprite("bell"));
             bells[i] = b.GetComponent<Image>();
+            bells[i].preserveAspect = true;
+            var label = b.GetComponentInChildren<TMPro.TMP_Text>();
+            label.rectTransform.anchoredPosition = new Vector2(0, -6);
         }
         StartCoroutine(StartRound());
     }

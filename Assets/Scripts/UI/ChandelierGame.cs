@@ -17,26 +17,26 @@ public class ChandelierGame : MiniGame
     {
         EnablePointer();
         hint.text = "Drag a flame from the torch to all 5 candles";
-        Deco(area, "Chain", new Color(0.3f, 0.3f, 0.32f), new Vector2(0, 250), new Vector2(8, 80));
-        Deco(area, "Ring", new Color(0.55f, 0.4f, 0.2f), new Vector2(0, 110), new Vector2(620, 26));
-        Deco(area, "Ring Hub", new Color(0.55f, 0.4f, 0.2f), new Vector2(0, 150), new Vector2(60, 80), UIKit.Circle);
+        Art(area, "Chain", "chain", new Vector2(0, 236), new Vector2(24, 96));
+        Art(area, "Ring Hub", "hub", new Vector2(0, 150), new Vector2(64, 86));
+        Art(area, "Ring", "woodring", new Vector2(0, 110), new Vector2(640, 40));
         for (int i = 0; i < 5; i++)
         {
             var x = -260 + i * 130;
             var y = 125 + (i % 2 == 0 ? 0 : 14);
-            Deco(area, "Candle", new Color(0.95f, 0.92f, 0.8f), new Vector2(x, y + 40), new Vector2(30, 80));
+            Art(area, "Candle", "candle", new Vector2(x, y + 40), new Vector2(34, 84));
             Deco(area, "Wick", new Color(0.1f, 0.1f, 0.1f), new Vector2(x, y + 86), new Vector2(5, 12));
-            var f = Deco(area, "Candle Flame", new Color(1f, 0.7f, 0.2f), new Vector2(x, y + 104), new Vector2(26, 40), UIKit.Circle);
+            var f = Art(area, "Candle Flame", "flame", new Vector2(x, y + 106), new Vector2(30, 46));
             f.enabled = false;
             candleFlames.Add(f);
             candleTips.Add(new Vector2(x, y + 92));
             lit.Add(false);
         }
         // The torch the flame is taken from.
-        Deco(area, "Torch Handle", new Color(0.4f, 0.25f, 0.12f), TorchPos + new Vector2(0, -60), new Vector2(26, 120));
-        Deco(area, "Torch Fire", new Color(1f, 0.55f, 0.15f), TorchPos + new Vector2(0, 20), new Vector2(80, 100), UIKit.Circle);
+        Art(area, "Torch Fire", "flame", TorchPos + new Vector2(0, 30), new Vector2(84, 120));
+        Art(area, "Torch Handle", "torch", TorchPos + new Vector2(0, -60), new Vector2(34, 136));
         DecoText(area, "Torch", 28, Color.white, TorchPos + new Vector2(0, -140), new Vector2(200, 40));
-        carried = Deco(area, "Carried Flame", new Color(1f, 0.75f, 0.25f), Vector2.zero, new Vector2(46, 60), UIKit.Circle);
+        carried = Art(area, "Carried Flame", "flame", Vector2.zero, new Vector2(48, 70));
         carried.enabled = false;
     }
 

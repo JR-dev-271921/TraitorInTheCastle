@@ -13,6 +13,9 @@ public class WaterHerbsGame : MiniGame
     int holding = -1;
     Image stream;
 
+    static readonly Color Wilted = new Color(0.72f, 0.7f, 0.5f);
+    Image can;
+
     protected override void Build()
     {
         EnablePointer();
@@ -20,16 +23,18 @@ public class WaterHerbsGame : MiniGame
         for (int i = 0; i < 3; i++)
         {
             var x = PlantX[i];
-            Deco(area, "Pot", new Color(0.6f, 0.3f, 0.18f), new Vector2(x, -60), new Vector2(150, 110));
-            leaves[i] = Deco(area, "Herb", new Color(0.35f, 0.5f, 0.25f), new Vector2(x, 40), new Vector2(130, 130), UIKit.Circle);
-            var gauge = Deco(area, "Gauge", new Color(0.1f, 0.1f, 0.12f), new Vector2(x + 105, 30), new Vector2(30, 220));
+            leaves[i] = Art(area, "Herb", "herb", new Vector2(x, 45), new Vector2(150, 150), Wilted);
+            Art(area, "Pot", "pot", new Vector2(x, -55), new Vector2(160, 128));
+            var gauge = Meter(area, "Gauge", new Vector2(x + 105, 30), new Vector2(30, 220));
             Deco(gauge.transform, "Band", new Color(0.25f, 0.75f, 0.3f, 0.9f), new Vector2(0, -110 + 220 * (BandMin + BandMax) / 2), new Vector2(30, 220 * (BandMax - BandMin)));
             Deco(gauge.transform, "Overflow Line", new Color(0.9f, 0.2f, 0.15f), new Vector2(0, 110), new Vector2(36, 4));
             var f = UIKit.Image(gauge.transform, "Water", new Color(0.3f, 0.55f, 1f, 0.9f), Vector2.zero, new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(-12, 0));
             f.raycastTarget = false; fills[i] = f.rectTransform;
         }
-        stream = Deco(area, "Watering Stream", new Color(0.4f, 0.65f, 1f, 0.7f), Vector2.zero, new Vector2(16, 140));
+        stream = Art(area, "Watering Stream", "stream", Vector2.zero, new Vector2(18, 140));
         stream.enabled = false;
+        can = Art(stream.transform, "Watering Can", "can", new Vector2(-60, 95), new Vector2(150, 110));
+        can.rectTransform.localRotation = Quaternion.Euler(0, 0, -28);
     }
 
     protected override void OnDown(Vector2 p)
@@ -49,7 +54,7 @@ public class WaterHerbsGame : MiniGame
         if (water[i] >= BandMin && water[i] <= BandMax)
         {
             done[i] = true;
-            leaves[i].color = new Color(0.25f, 0.8f, 0.3f);
+            leaves[i].color = Color.white;                 // perks up
             leaves[i].rectTransform.sizeDelta = Vector2.one * 160;
             int n = 0; foreach (var d in done) if (d) n++;
             SetProgress(n / 3f);
@@ -61,6 +66,7 @@ public class WaterHerbsGame : MiniGame
 
     void Update()
     {
+        if (can && can.enabled != stream.enabled) can.enabled = stream.enabled;   // the can only shows while pouring
         if (Finished || holding < 0 || !pointerHeld) return;
         water[holding] += FillRate * Time.deltaTime;
         if (water[holding] > 1f)

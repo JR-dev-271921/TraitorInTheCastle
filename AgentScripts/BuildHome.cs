@@ -75,15 +75,8 @@ public static class BuildHome
             Obj("Emblem", Prism(new[] { new Vector2(0, 0.34f), new Vector2(0.24f, 0), new Vector2(0, -0.34f), new Vector2(-0.24f, 0) }, 0.04f),
                 gold, root, new Vector3(x, 2.1f, 6.53f), Vector3.one);
         }
-        // clouds
-        var cloud = AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/UI/UIAtlas.png").OfType<Sprite>().First(s => s.name == "Cloud");
-        var cl = new[] { (-9f, 9.5f, 5f), (-2.5f, 11.2f, 3.6f), (6.5f, 10.4f, 4.6f), (13f, 8.2f, 3.4f), (-15f, 7.6f, 3.2f) };
-        foreach (var (x, y, s) in cl)
-        {
-            var c = new GameObject("Cloud").AddComponent<SpriteRenderer>();
-            c.sprite = cloud; c.transform.SetParent(root, false);
-            c.transform.position = new Vector3(x, y, 30); c.transform.localScale = Vector3.one * s;
-        }
+        // sky gradient + volumetric 3D clouds that drift slowly
+        SkyAndClouds(root);
         // confetti
         Confetti(root);
         // knight slots: player in the middle, biggest
@@ -364,6 +357,72 @@ public static class BuildHome
         Obj("WallShield", Prism(shieldPts, 0.12f), blue, lobby, new Vector3(LX - 9.6f, 3.8f, 10.6f));
         var cross = new List<(Mesh, Matrix4x4)> { (Box(Vector3.zero, new Vector3(0.18f, 1.3f, 0.06f)), T(0, -0.05f, 0)), (Box(Vector3.zero, new Vector3(1.0f, 0.18f, 0.06f)), T(0, 0.2f, 0)) };
         Obj("WallShieldCross", Combine(cross), gold, lobby, new Vector3(LX - 9.6f, 3.8f, 10.52f));
+    }
+
+    // ------------------------------------------------------------------ sky + clouds
+    static void SkyAndClouds(Transform root)
+    {
+        // gradient backdrop (deep blue at the top -> pale at the horizon)
+        var skyMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Sky.mat");
+        if (!skyMat) { skyMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")); AssetDatabase.CreateAsset(skyMat, MatDir + "/Sky.mat"); }
+        skyMat.SetColor("_BaseColor", Color.white);
+        var sky = new Mesh { name = "SkyGradient" };
+        Color top = H("3f8fe8"), mid = H("7fbdf5"), hor = H("c9ebff");
+        sky.vertices = new[] { new Vector3(-150, -10, 0), new Vector3(150, -10, 0), new Vector3(-150, 6, 0), new Vector3(150, 6, 0), new Vector3(-150, 60, 0), new Vector3(150, 60, 0) };
+        sky.colors = new[] { hor, hor, mid, mid, top, top };
+        sky.triangles = new[] { 0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5 };
+        sky.RecalculateNormals(); sky.RecalculateBounds();
+        AssetDatabase.CreateAsset(sky, $"{MeshDir}/SkyGradient_{meshCount++}.asset");
+        var skyGo = new GameObject("Sky", typeof(MeshFilter), typeof(MeshRenderer));
+        skyGo.transform.SetParent(root, false);
+        skyGo.transform.position = new Vector3(0, 0, 80);
+        skyGo.GetComponent<MeshFilter>().sharedMesh = sky;
+        skyGo.GetComponent<MeshRenderer>().sharedMaterial = skyMat;
+
+        // soft lit cloud material: white tops in the sun, blue-grey undersides from the sky ambient
+        var cloudMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Cloud.mat");
+        if (!cloudMat) { cloudMat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(cloudMat, MatDir + "/Cloud.mat"); }
+        cloudMat.SetColor("_BaseColor", H("ffffff"));
+        cloudMat.SetFloat("_Smoothness", 0.0f);
+        cloudMat.SetFloat("_SpecularHighlights", 0f); cloudMat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        cloudMat.SetFloat("_EnvironmentReflections", 0f); cloudMat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        cloudMat.EnableKeyword("_EMISSION");
+        cloudMat.SetColor("_EmissionColor", H("a9b8d4"));   // bright, with soft blue-grey shade underneath
+        cloudMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        EditorUtility.SetDirty(cloudMat);
+
+        var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var sphere = tmp.GetComponent<MeshFilter>().sharedMesh;
+        Object.DestroyImmediate(tmp);
+        // a cumulus = a flat-bottomed base of wide puffs + taller billows on top
+        (float x, float y, float r)[] puffs =
+        {
+            (-1.9f, 0.15f, 0.85f), (-0.9f, 0.1f, 1.0f), (0.3f, 0.12f, 1.05f), (1.5f, 0.1f, 0.9f), (2.4f, 0.12f, 0.7f),
+            (-1.2f, 0.85f, 0.95f), (0.0f, 1.25f, 1.25f), (1.2f, 0.95f, 1.0f), (0.6f, 1.75f, 0.8f), (-0.6f, 1.6f, 0.75f),
+        };
+        var rng = new System.Random(11);
+        var clouds = new[] { (-9.5f, 9.2f, 34f, 1.55f), (-1.5f, 11.6f, 42f, 1.25f), (7.5f, 10.0f, 36f, 1.6f), (15f, 8.0f, 40f, 1.15f), (-17f, 7.6f, 38f, 1.2f), (24f, 11f, 46f, 1.3f) };
+        int n = 0;
+        foreach (var (cx, cy, cz, sc) in clouds)
+        {
+            var parts = new List<(Mesh, Matrix4x4)>();
+            foreach (var (x, y, r) in puffs)
+            {
+                float jr = r * (0.85f + 0.3f * (float)rng.NextDouble());
+                var m = Object.Instantiate(sphere);
+                // squash the puffs a little and cut them flat underneath
+                var v = m.vertices;
+                for (int k = 0; k < v.Length; k++) { v[k].y *= 0.82f; v[k].z *= 0.7f; if (y < 0.3f && v[k].y < -0.15f) v[k].y = -0.15f; }
+                m.vertices = v; m.RecalculateNormals();
+                parts.Add((m, Matrix4x4.TRS(new Vector3(x, y, (float)rng.NextDouble() * 0.6f - 0.3f) * sc, Quaternion.identity, Vector3.one * jr * 2f * sc)));
+            }
+            var go = Obj("Cloud", Combine(parts), cloudMat, root, new Vector3(cx, cy, cz));
+            go.isStatic = false;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.receiveShadows = false;
+            var drift = go.AddComponent<CloudDrift>();
+            drift.speed = 0.12f + 0.08f * (n++ % 3);
+        }
     }
 
     // ------------------------------------------------------------------ helpers

@@ -16,16 +16,15 @@ public class DrawWaterGame : MiniGame
     {
         EnablePointer();
         hint.text = "Spin the crank to wind the bucket up";
-        Deco(area, "Well Shaft", new Color(0.05f, 0.06f, 0.1f), new Vector2(-40, -120), new Vector2(220, 160));
-        Deco(area, "Well Wall", new Color(0.5f, 0.48f, 0.45f), new Vector2(-40, -210), new Vector2(300, 40));
-        Deco(area, "Beam", new Color(0.4f, 0.25f, 0.12f), new Vector2(-40, 200), new Vector2(300, 20));
-        rope = Deco(area, "Rope", new Color(0.8f, 0.75f, 0.6f), new Vector2(-40, 60), new Vector2(6, 280)).rectTransform;
-        bucket = Deco(area, "Bucket", new Color(0.5f, 0.32f, 0.15f), new Vector2(-40, -130), new Vector2(90, 80)).rectTransform;
-        Deco(bucket, "Water", new Color(0.3f, 0.55f, 1f), new Vector2(0, 30), new Vector2(76, 16));
-        wheel = Deco(area, "Crank", new Color(0.45f, 0.3f, 0.15f), Crank, new Vector2(180, 180), UIKit.Circle).rectTransform;
-        Deco(wheel, "Crank Arm", new Color(0.25f, 0.15f, 0.08f), new Vector2(40, 0), new Vector2(90, 14));
-        Deco(wheel, "Crank Handle", new Color(0.85f, 0.75f, 0.5f), new Vector2(80, 0), new Vector2(40, 40), UIKit.Circle);
-        Deco(area, "Trough", new Color(0.45f, 0.3f, 0.15f), Trough, new Vector2(220, 80));
+        Art(area, "Well Shaft", "wellshaft", new Vector2(-40, -120), new Vector2(230, 170));
+        Art(area, "Well Wall", "wellwall", new Vector2(-40, -210), new Vector2(310, 44));
+        Art(area, "Beam", "beam", new Vector2(-40, 200), new Vector2(310, 26));
+        rope = Art(area, "Rope", "rope", new Vector2(-40, 60), new Vector2(10, 280)).rectTransform;
+        bucket = Art(area, "Bucket", "bucket", new Vector2(-40, -130), new Vector2(100, 90)).rectTransform;
+        Art(bucket, "Water", "water", new Vector2(0, 24), new Vector2(70, 16));
+        wheel = Art(area, "Crank", "wheel", Crank, new Vector2(180, 180)).rectTransform;
+        Art(wheel, "Crank Handle", "knob", new Vector2(70, 0), new Vector2(42, 42));
+        Art(area, "Trough", "trough", Trough, new Vector2(230, 84));
         DecoText(area, "Trough", 28, Color.white, Trough + new Vector2(0, -70), new Vector2(200, 40));
     }
 
@@ -45,7 +44,7 @@ public class DrawWaterGame : MiniGame
             Raised = Mathf.Clamp01(Raised + Mathf.Abs(d) / (360f * TurnsNeeded));
             wheel.localRotation *= Quaternion.Euler(0, 0, d);
             bucket.anchoredPosition = new Vector2(-40, Mathf.Lerp(-130, 120, Raised));
-            rope.sizeDelta = new Vector2(6, Mathf.Lerp(280, 60, Raised));
+            rope.sizeDelta = new Vector2(10, Mathf.Lerp(280, 60, Raised));
             rope.anchoredPosition = new Vector2(-40, Mathf.Lerp(60, 170, Raised));
             SetProgress(Raised * 0.6f);
             if (BucketUp) { cranking = false; hint.text = "Now drag the bucket to the trough"; }

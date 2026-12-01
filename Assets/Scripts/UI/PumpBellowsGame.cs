@@ -14,13 +14,15 @@ public class PumpBellowsGame : MiniGame
     {
         EnablePointer();
         hint.text = "Tap to pump the bellows - keep the fire in the green zone";
-        var gauge = Deco(area, "Gauge", new Color(0.15f, 0.1f, 0.08f), new Vector2(330, 60), new Vector2(70, 400));
+        var gauge = Meter(area, "Gauge", new Vector2(330, 60), new Vector2(70, 400));
         Deco(gauge.transform, "Green Zone", new Color(0.25f, 0.7f, 0.25f, 0.85f), new Vector2(0, -200 + 400 * (ZoneMin + ZoneMax) / 2), new Vector2(70, 400 * (ZoneMax - ZoneMin)));
         var f = UIKit.Image(gauge.transform, "Heat", new Color(1f, 0.45f, 0.1f), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(-30, 0));
         f.raycastTarget = false; heatFill = f.rectTransform;
-        fire = Deco(area, "Fire", new Color(1f, 0.5f, 0.15f), new Vector2(-60, 40), new Vector2(200, 200), UIKit.Circle);
-        Deco(area, "Coals", new Color(0.2f, 0.1f, 0.08f), new Vector2(-60, -60), new Vector2(300, 50));
-        bellows = Deco(area, "Bellows", new Color(0.45f, 0.28f, 0.14f), new Vector2(-330, 0), new Vector2(160, 120)).rectTransform;
+        fire = Art(area, "Fire", "flame", new Vector2(-60, 40), new Vector2(200, 200));
+        fire.rectTransform.pivot = new Vector2(0.5f, 0.05f);
+        fire.rectTransform.anchoredPosition = new Vector2(-60, -55);
+        Art(area, "Coals", "coals", new Vector2(-60, -60), new Vector2(320, 64));
+        bellows = Art(area, "Bellows", "bellows", new Vector2(-330, 0), new Vector2(200, 140)).rectTransform;
         DecoText(area, "TAP!", 40, Color.white, new Vector2(-330, -110), new Vector2(200, 50));
     }
 
@@ -43,7 +45,7 @@ public class PumpBellowsGame : MiniGame
         hint.text = Heat > ZoneMax ? "Too hot! Ease off" : good ? "Perfect - keep it there!" : "Pump harder!";
         heatFill.sizeDelta = new Vector2(-30, 400 * Heat);
         fire.rectTransform.sizeDelta = Vector2.one * (120 + 200 * Heat);
-        fire.color = Color.Lerp(new Color(0.6f, 0.2f, 0.1f), new Color(1f, 0.85f, 0.3f), Heat);
+        fire.color = Color.Lerp(new Color(0.55f, 0.35f, 0.35f), Color.white, Heat);   // dull embers -> roaring
         SetProgress(inZone / Needed);
         if (inZone >= Needed) Finish("The forge roars!");
     }
