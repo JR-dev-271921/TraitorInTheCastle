@@ -37,6 +37,7 @@ public class HomeScreen : MonoBehaviour
     readonly List<CandyButton> tabs = new List<CandyButton>();
     int tab;
     RenderTexture previewRT;
+    TMP_Text roomCodePill;
 
     public bool InLobby => lobbyUI && lobbyUI.gameObject.activeSelf;
 
@@ -278,6 +279,9 @@ public class HomeScreen : MonoBehaviour
         count.margin = new Vector4(90, 0, 20, 0);
         Candy.Button(t, CandyStyle.Green, "INVITE", "whatsapp", tl, new Vector2(450, -30), new Vector2(300, 110), Invite, 50);
         Candy.Button(t, CandyStyle.Navy, "", "chat", tl, new Vector2(774, -30), new Vector2(110, 110), () => Toast("Chat coming soon!"), 0, false, "Chat");
+        // Room code, always readable (the scroll on the table is decoration)
+        roomCodePill = Candy.Pill(t, "castle", MatchSettings.RoomCode, tl, new Vector2(912, -36), 330, null, 96);
+        roomCodePill.margin = new Vector4(96, 0, 18, 0);
 
         // Host rules panel (right)
         var tr = new Vector2(1, 1);
@@ -412,6 +416,7 @@ public class HomeScreen : MonoBehaviour
             var code = roomCodeRoot.Find("Code")?.GetComponent<TMP_Text>();
             if (code) code.text = MatchSettings.RoomCode;
         }
+        if (roomCodePill) roomCodePill.text = MatchSettings.RoomCode;
         StartCoroutine(FadeIn());
     }
 

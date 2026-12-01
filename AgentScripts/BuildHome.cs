@@ -126,6 +126,7 @@ public static class BuildHome
             Obj("HallEmblem", Prism(new[] { new Vector2(0, 0.45f), new Vector2(0.32f, 0), new Vector2(0, -0.45f), new Vector2(-0.32f, 0) }, 0.04f),
                 gold, lobby, new Vector3(LX + x, 4.9f, 10.55f));
         }
+        LobbyProps(lobby, gold, red, blue, wood, woodD);
         var lobbySlots = new List<Transform>();
         var ldefs = new[] { (0f, -3.0f, 180f), (-3.4f, -2.4f, 160f), (3.4f, -2.4f, 200f), (-2.7f, 4.8f, 175f), (0f, 5.3f, 180f), (2.7f, 4.8f, 185f) };
         foreach (var (x, z, ry) in ldefs)
@@ -141,9 +142,9 @@ public static class BuildHome
         codeCanvas.renderMode = RenderMode.WorldSpace;
         var crt = (RectTransform)codeCanvasGo.transform;
         crt.sizeDelta = new Vector2(620, 250);
-        crt.position = new Vector3(LX, 1.25f, 1.9f);
-        crt.rotation = Quaternion.Euler(40f, 0, 0);
-        crt.localScale = Vector3.one * 0.0068f;
+        crt.position = new Vector3(LX, 0.95f, 1.75f);
+        crt.rotation = Quaternion.Euler(90f, 0, 0);       // lies flat on the tabletop (never clips, never hides knights)
+        crt.localScale = Vector3.one * 0.0072f;
         Candy.Img(crt, "Border", "RR", Candy.Navy);
         Candy.Img(crt, "Paper", "RR", H("f6e7c1"), Candy.Fill(crt, "Paper", 7));
         foreach (float sx in new[] { 0f, 1f })
@@ -187,7 +188,7 @@ public static class BuildHome
             return p.transform;
         }
         var homePose = Pose("HomeCamPose", new Vector3(0, 2.5f, -12.2f), new Vector3(0, 2.25f, 0), 31f, H("5bb4f5"));
-        var lobbyPose = Pose("LobbyCamPose", new Vector3(LX + 2.5f, 6.9f, -12.8f), new Vector3(LX + 2.5f, 0.75f, 1.0f), 34f, H("2a2260"));
+        var lobbyPose = Pose("LobbyCamPose", new Vector3(LX + 2.6f, 8.4f, -13.4f), new Vector3(LX + 2.6f, 0.6f, 1.6f), 33f, H("2a2260"));
         camGo.transform.SetPositionAndRotation(homePose.position, homePose.rotation);
         cam.fieldOfView = 31f;
 
@@ -206,6 +207,84 @@ public static class BuildHome
         EditorBuildSettings.scenes = scenes.ToArray();
         AssetDatabase.SaveAssets();
         return $"Home scene saved; build scenes: {string.Join(", ", EditorBuildSettings.scenes.Select(s => Path.GetFileNameWithoutExtension(s.path)))}";
+    }
+
+    // ------------------------------------------------------------------ lobby props
+    static void LobbyProps(Transform lobby, Material gold, Material red, Material blue, Material wood, Material woodD)
+    {
+        var steel = M("Steel", "c3cad6"); var throneRed = M("ThroneRed", "c92a3a"); var wax = M("CandleWax", "f4ecd8");
+        var flame = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/CandleFlame.mat");
+        if (!flame) { flame = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(flame, MatDir + "/CandleFlame.mat"); }
+        flame.SetColor("_BaseColor", H("ffd34d"));
+        EditorUtility.SetDirty(flame);
+        Matrix4x4 T(float x, float y, float z) => Matrix4x4.Translate(new Vector3(x, y, z));
+
+        // weapon rack with four swords (back left, like the mock-up)
+        var rackWood = new List<(Mesh, Matrix4x4)>
+        {
+            (Box(Vector3.zero, new Vector3(0.14f, 2.3f, 0.14f)), T(-1.3f, 1.15f, 0)), (Box(Vector3.zero, new Vector3(0.14f, 2.3f, 0.14f)), T(1.3f, 1.15f, 0)),
+            (Box(Vector3.zero, new Vector3(2.9f, 0.14f, 0.18f)), T(0, 2.05f, 0)), (Box(Vector3.zero, new Vector3(2.9f, 0.14f, 0.5f)), T(0, 0.35f, 0)),
+        };
+        var blades = new List<(Mesh, Matrix4x4)>(); var guards = new List<(Mesh, Matrix4x4)>(); var grips = new List<(Mesh, Matrix4x4)>();
+        for (int i = 0; i < 4; i++)
+        {
+            float x = -0.9f + i * 0.6f;
+            blades.Add((Box(Vector3.zero, new Vector3(0.1f, 1.35f, 0.03f)), T(x, 1.2f, 0.12f)));
+            blades.Add((Prism(new[] { new Vector2(-0.05f, 0), new Vector2(0.05f, 0), new Vector2(0, 0.14f) }, 0.03f), T(x, 1.875f, 0.12f)));
+            guards.Add((Box(Vector3.zero, new Vector3(0.36f, 0.07f, 0.08f)), T(x, 0.5f, 0.12f)));
+            grips.Add((Box(Vector3.zero, new Vector3(0.07f, 0.3f, 0.07f)), T(x, 0.33f, 0.12f)));
+        }
+        var rackPos = new Vector3(LX - 8.6f, 0, 8.6f);
+        Obj("RackFrame", Combine(rackWood), wood, lobby, rackPos);
+        Obj("RackBlades", Combine(blades), steel, lobby, rackPos);
+        Obj("RackGuards", Combine(guards), gold, lobby, rackPos);
+        Obj("RackGrips", Combine(grips), woodD, lobby, rackPos);
+
+        // two red thrones with gold trim, set back against the wall on either side
+        var chevron = new[] { new Vector2(-0.4f, 0), new Vector2(0, 0.32f), new Vector2(0.4f, 0), new Vector2(0.4f, 0.16f), new Vector2(0, 0.48f), new Vector2(-0.4f, 0.16f) };
+        foreach (var (x, ry) in new[] { (-6.6f, 20f), (6.4f, -20f) })
+        {
+            var body = new List<(Mesh, Matrix4x4)>
+            {
+                (Box(Vector3.zero, new Vector3(1.5f, 0.7f, 1.3f)), T(0, 0.35f, 0)),
+                (Prism(new[] { new Vector2(-0.75f, 0), new Vector2(0.75f, 0), new Vector2(0.75f, 2.4f), new Vector2(0, 2.95f), new Vector2(-0.75f, 2.4f) }, 0.3f), T(0, 0, 0.55f)),
+                (Box(Vector3.zero, new Vector3(0.22f, 0.45f, 1.1f)), T(-0.7f, 0.9f, 0)), (Box(Vector3.zero, new Vector3(0.22f, 0.45f, 1.1f)), T(0.7f, 0.9f, 0)),
+            };
+            var trim = new List<(Mesh, Matrix4x4)>
+            {
+                (Box(Vector3.zero, new Vector3(1.6f, 0.1f, 1.4f)), T(0, 0.72f, 0)),
+                (Prism(chevron, 0.06f), T(0, 1.85f, 0.38f)),
+                (Prism(chevron, 0.06f), T(0, 1.35f, 0.38f)),
+                (Box(Vector3.zero, new Vector3(0.18f, 0.18f, 0.18f)), T(0, 3.0f, 0.55f)),
+            };
+            var pos = new Vector3(LX + x, 0, 7.6f); var rot = Quaternion.Euler(0, ry, 0);
+            Obj("Throne", Combine(body), throneRed, lobby, pos, null, null, rot);
+            Obj("ThroneTrim", Combine(trim), gold, lobby, pos, null, null, rot);
+        }
+
+        // candles on the table (wax + gold dish + unlit flickering flame)
+        foreach (var (x, z) in new[] { (-2.35f, 1.1f), (2.35f, 1.1f), (-1.2f, 3.0f), (1.4f, 2.95f) })
+        {
+            var p = new Vector3(LX + x, 0.93f, z);
+            Obj("CandleDish", Lathe(new[] { (0f, 0f), (0.2f, 0f), (0.2f, 0.05f), (0f, 0.05f) }, 16), gold, lobby, p);
+            Obj("Candle", Lathe(new[] { (0f, 0.05f), (0.085f, 0.05f), (0.085f, 0.5f), (0f, 0.5f) }, 12), wax, lobby, p);
+            var f = Obj("CandleFlame", Lathe(new[] { (0f, 0f), (0.07f, 0.08f), (0.05f, 0.18f), (0f, 0.28f) }, 10), flame, lobby, p + Vector3.up * 0.5f);
+            f.isStatic = false;
+            f.AddComponent<CandleFlicker>();
+        }
+        // goblet, coin stack and the red flag on the table
+        Obj("Goblet", Lathe(new[] { (0f, 0f), (0.18f, 0f), (0.05f, 0.08f), (0.05f, 0.3f), (0.2f, 0.42f), (0.22f, 0.62f), (0f, 0.62f) }, 16), gold, lobby, new Vector3(LX - 2.1f, 0.93f, 0.0f));
+        var coins = new List<(Mesh, Matrix4x4)>();
+        for (int i = 0; i < 4; i++) coins.Add((Lathe(new[] { (0f, 0f), (0.24f, 0f), (0.24f, 0.07f), (0f, 0.07f) }, 16), T(i * 0.02f, i * 0.075f, 0)));
+        Obj("Coins", Combine(coins), gold, lobby, new Vector3(LX + 2.2f, 0.93f, 0.1f));
+        Obj("FlagPole", Box(Vector3.zero, new Vector3(0.06f, 1.4f, 0.06f)), woodD, lobby, new Vector3(LX + 1.9f, 1.63f, 2.6f));
+        Obj("Flag", Prism(new[] { new Vector2(0, 0), new Vector2(0.75f, 0), new Vector2(0.55f, -0.24f), new Vector2(0.75f, -0.48f), new Vector2(0, -0.48f) }, 0.04f),
+            red, lobby, new Vector3(LX + 1.93f, 2.3f, 2.6f));
+        // blue shield with a gold cross on the back wall
+        var shieldPts = new[] { new Vector2(-0.7f, 0.8f), new Vector2(0.7f, 0.8f), new Vector2(0.7f, 0f), new Vector2(0.35f, -0.6f), new Vector2(0, -0.85f), new Vector2(-0.35f, -0.6f), new Vector2(-0.7f, 0f) };
+        Obj("WallShield", Prism(shieldPts, 0.12f), blue, lobby, new Vector3(LX + 3.6f, 3.6f, 10.6f));
+        var cross = new List<(Mesh, Matrix4x4)> { (Box(Vector3.zero, new Vector3(0.18f, 1.3f, 0.06f)), T(0, -0.05f, 0)), (Box(Vector3.zero, new Vector3(1.0f, 0.18f, 0.06f)), T(0, 0.2f, 0)) };
+        Obj("WallShieldCross", Combine(cross), gold, lobby, new Vector3(LX + 3.6f, 3.6f, 10.52f));
     }
 
     // ------------------------------------------------------------------ helpers
