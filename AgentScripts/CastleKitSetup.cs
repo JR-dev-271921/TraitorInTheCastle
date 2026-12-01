@@ -17,6 +17,8 @@ public static class CastleKitSetup
     const string PalettePath = "Assets/Textures/CastlePalette.png";
     public const string KitMatPath = "Assets/Materials/CastleKit.mat";
     public const string FlameMatPath = "Assets/Materials/FX_FireFlame.mat";
+    public const string KitDarkMatPath = "Assets/Materials/CastleKit_Dark.mat";
+    public const string KitFlatMatPath = "Assets/Materials/KitStoneFlat.mat";
     public const string FirePrefabPath = FxDir + "/Fire.prefab";
     const int WallLayer = 8;
 
@@ -28,6 +30,7 @@ public static class CastleKitSetup
         Directory.CreateDirectory(FxDir);
         SetupPalette();
         var kitMat = SetupKitMaterial();
+        SetupVariantMaterials(kitMat);
         var flameMat = SetupFlameMaterial();
         SetupModelImports();
         var fire = BuildFirePrefab(flameMat);
@@ -41,6 +44,7 @@ public static class CastleKitSetup
             Box(go, new Vector3((4f - 0.37f) / 2f, 1.75f, 0), new Vector3(4.37f, 3.5f, 0.74f));
             Box(go, new Vector3(0, 1.75f, (4f + 0.37f) / 2f), new Vector3(0.6f, 3.5f, 4f - 0.37f));
         });
+        Piece("Wall_CornerPost", kitMat, WallLayer, true, log, go => Box(go, new Vector3(0, 1.8f, 0), new Vector3(0.74f, 3.6f, 0.74f)));
         Piece("Wall_Doorway", kitMat, WallLayer, true, log, go =>
         {
             Box(go, new Vector3(0.5f, 1.75f, 0), new Vector3(1f, 3.5f, 0.6f));
@@ -111,6 +115,22 @@ public static class CastleKitSetup
         m.enableInstancing = true;
         EditorUtility.SetDirty(m);
         return m;
+    }
+
+    /// <summary>Dungeon tint of the kit material, and a flat stone colour for leftover greybox boxes (foundations, dais, merlons).</summary>
+    static void SetupVariantMaterials(Material kit)
+    {
+        var dark = AssetDatabase.LoadAssetAtPath<Material>(KitDarkMatPath);
+        if (!dark) { dark = new Material(kit); AssetDatabase.CreateAsset(dark, KitDarkMatPath); }
+        dark.CopyPropertiesFromMaterial(kit);
+        dark.SetColor("_BaseColor", new Color(0.62f, 0.6f, 0.66f));
+        EditorUtility.SetDirty(dark);
+        var flat = AssetDatabase.LoadAssetAtPath<Material>(KitFlatMatPath);
+        if (!flat) { flat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(flat, KitFlatMatPath); }
+        flat.SetColor("_BaseColor", new Color(0x77 / 255f, 0x71 / 255f, 0x6b / 255f));
+        flat.SetFloat("_Smoothness", 0.12f);
+        flat.enableInstancing = true;
+        EditorUtility.SetDirty(flat);
     }
 
     static Material SetupFlameMaterial()
@@ -193,6 +213,7 @@ public static class CastleKitSetup
         main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.8f, 0.3f), new Color(1f, 0.45f, 0.1f));
         main.gravityModifier = -0.05f;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.scalingMode = ParticleSystemScalingMode.Hierarchy; // braziers / lamps scale the whole Fire
         var em = ps.emission; em.rateOverTime = 5f;
         var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 12f; shape.radius = 0.05f;
         shape.rotation = new Vector3(-90f, 0, 0);

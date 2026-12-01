@@ -62,3 +62,17 @@ UVs are collapsed onto the centre of the matching swatch — one material per ki
 from world position, so no per-renderer data and SRP-batcher friendly) + ≤8 ember particles (only within
 `LightingScenarios.emberRange` = 10 m, night) + a baked night light. Night realtime pool lights flicker with
 `TorchFlicker`. Drop the prefab on lamp posts, braziers, lanterns or the fireplace and scale it.
+
+## Whole castle (step 2)
+- Every room and corridor is built from the kit by `BuildCastle.BuildKit` (grid wall runs → pieces):
+  `Wall_Corner` where both runs fit its 4 m arms, otherwise `Wall_CornerPost`; `Wall_Window` on every
+  third straight piece of room walls (not the Dungeon, never on a torch); corridor-to-room gaps get
+  `Wall_Doorway` (4 m), `Wall_Archway_Wide` (6 m) or archway + short walls (8 m, Great Hall main doors).
+- Floors: `Floor_Wood` in the Library, on the Great Hall dais and in the Stables hay loft; `Floor_Stone`
+  elsewhere; the Herb Garden keeps its grass. Dungeon walls/floors use `CastleKit_Dark.mat`.
+- Mobile: each wall run and each region's floor is merged into one mesh asset
+  (`Assets/Models/CastleKit/Combined`, Git LFS) with generated lightmap UVs and one simple box collider;
+  corners/doorways/sconces are static-batched prefab instances; static batching is on for Android/iOS/PC;
+  all flames are GPU-instanced by `FlameInstancer` (one draw call).
+- Day lighting: roofed rooms get baked Day-only fill lights (`BuildDayFill`); the Gatehouse has a lattice roof
+  and a weaker fill so it reads by day but stays darker than the Courtyard.

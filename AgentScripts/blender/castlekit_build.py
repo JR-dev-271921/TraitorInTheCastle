@@ -458,6 +458,27 @@ def build_corner():
     return p
 
 
+
+
+def build_corner_post():
+    """Square corner post for wall junctions where the 4 m Wall_Corner arms do not fit."""
+    p = Part("Wall_CornerPost")
+    P = 0.37
+    p.solid((-P - 0.07, -P - 0.07, 3.62), (P + 0.07, P + 0.07, 3.8))
+    p.add(cbox((0, 0, 1.81), (2 * P, 2 * P, 3.62), 0.05), 'trim', drop=[(0, 0, -1)])
+    p.add(cbox((0, 0, 3.71), (2 * P + 0.14, 2 * P + 0.14, 0.18), 0.05, jit=0.01), 'stone3', drop=[(0, 0, -1)], cull=False)
+    p.solids.clear()
+    rows = ROWS + [(TOP, 3.6)]
+    faces = (((-P, -P, 0), (0, 1, 0), (-1, 0, 0)), ((P, -P, 0), (-1, 0, 0), (0, -1, 0)),
+             ((P, P, 0), (0, -1, 0), (1, 0, 0)), ((-P, P, 0), (1, 0, 0), (0, 1, 0)))
+    for f, (o, u, n) in enumerate(faces):
+        fs = Frame(o, u, (0, 0, 1), n)
+        for k, (za, zb) in enumerate(rows):
+            a, b = (0.03, 2 * P - 0.03)
+            p.add(tile(fs, [(a, za + 0.03), (b, za + 0.03), (b, zb - 0.03), (a, zb - 0.03)], TD + 0.01, 0.035, 0.01),
+                  'stone2' if (k + f) % 2 else 'stone', drop=[-fs.n], tol=0.001)
+    return p
+
 # ------------------------------------------------------------------ floors
 def build_floor(name, wood=False):
     p = Part(name)
@@ -645,6 +666,7 @@ def build_all(seed=7):
     place(build_wall("Wall_Short", 2.0), 2.0)
     x += 0.4
     place(build_corner(), 4.0)
+    place(build_corner_post(), 0.8)
     place(build_wall("Wall_Doorway", 4.0, ('door', 2.0, 1.0, 1.6, 0.0, 9, 0.36)), 4.0)
     place(build_wall("Wall_Window", 4.0, ('window', 2.0, 0.4, 2.1, 1.4, 6, 0.26)), 4.0)
     x, y = 4.0, -6.0
