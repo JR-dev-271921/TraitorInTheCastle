@@ -3,8 +3,9 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using TMPro;
 
-/// <summary>Tiny helpers for building uGUI from code.</summary>
+/// <summary>Tiny helpers for building uGUI from code (text is TextMeshPro with the Lilita One font, see <see cref="Candy"/>).</summary>
 public static class UIKit
 {
     public static readonly Vector2 C = new Vector2(0.5f, 0.5f);
@@ -61,23 +62,30 @@ public static class UIKit
     public static Image Stretch(Transform parent, string name, Color c) =>
         Image(parent, name, c, Vector2.zero, Vector2.one, C, Vector2.zero, Vector2.zero);
 
-    public static Text Label(Transform parent, string text, int size, TextAnchor align, Color c,
+    public static TMP_Text Label(Transform parent, string text, int size, TextAnchor align, Color c,
         Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 sizeDelta, bool outline = false)
     {
-        var t = Rect(parent, "Text", aMin, aMax, pivot, pos, sizeDelta).gameObject.AddComponent<Text>();
-        t.font = Font; t.text = text; t.fontSize = size; t.alignment = align; t.color = c;
+        var t = Rect(parent, "Text", aMin, aMax, pivot, pos, sizeDelta).gameObject.AddComponent<TextMeshProUGUI>();
+        t.font = Candy.Font;
+        t.fontSharedMaterial = outline ? Candy.OutlineMat : Candy.PlainMat;
+        t.text = text; t.fontSize = size; t.alignment = ToTmp(align); t.color = c;
         t.raycastTarget = false;
-        t.horizontalOverflow = HorizontalWrapMode.Wrap;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        if (outline)
-        {
-            var o = t.gameObject.AddComponent<Outline>();
-            o.effectColor = new Color(0, 0, 0, 0.8f); o.effectDistance = new Vector2(2, -2);
-        }
+        t.textWrappingMode = TextWrappingModes.Normal;
+        t.overflowMode = TextOverflowModes.Overflow;
+        t.extraPadding = true;
         return t;
     }
 
-    public static Text CLabel(Transform parent, string text, int size, Color c, Vector2 pos, Vector2 sizeDelta, bool outline = false) =>
+    public static TextAlignmentOptions ToTmp(TextAnchor a) => a switch
+    {
+        TextAnchor.UpperLeft => TextAlignmentOptions.TopLeft, TextAnchor.UpperCenter => TextAlignmentOptions.Top,
+        TextAnchor.UpperRight => TextAlignmentOptions.TopRight, TextAnchor.MiddleLeft => TextAlignmentOptions.Left,
+        TextAnchor.MiddleRight => TextAlignmentOptions.Right, TextAnchor.LowerLeft => TextAlignmentOptions.BottomLeft,
+        TextAnchor.LowerCenter => TextAlignmentOptions.Bottom, TextAnchor.LowerRight => TextAlignmentOptions.BottomRight,
+        _ => TextAlignmentOptions.Center,
+    };
+
+    public static TMP_Text CLabel(Transform parent, string text, int size, Color c, Vector2 pos, Vector2 sizeDelta, bool outline = false) =>
         Label(parent, text, size, TextAnchor.MiddleCenter, c, C, C, C, pos, sizeDelta, outline);
 
     public static Button Button(Transform parent, string label, int fontSize, Color bg, Vector2 aMin, Vector2 aMax,

@@ -1,3 +1,4 @@
+using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -5,11 +6,11 @@ using UnityEngine.UI;
 /// <summary>Treasury: tap coins into the purse until it holds exactly the total shown.</summary>
 public class CountCoinsGame : MiniGame
 {
-    public class Coin { public int value; public Vector2 pos; public bool taken; public Image img; public Text label; }
+    public class Coin { public int value; public Vector2 pos; public bool taken; public Image img; public TMP_Text label; }
     public readonly List<Coin> coins = new List<Coin>();
     public int Target { get; private set; }
     public int Total { get; private set; }
-    Text totalText;
+    TMP_Text totalText;
     static readonly int[] Values = { 1, 1, 2, 2, 5, 5, 10, 10, 1, 2 };
 
     protected override void Build()

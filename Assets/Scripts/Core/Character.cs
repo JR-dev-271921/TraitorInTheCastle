@@ -10,7 +10,7 @@ public class Character : MonoBehaviour
     public bool isPlayer;
     [HideInInspector] public bool isTraitor;
     public Renderer[] tintRenderers;
-    public TextMesh nameLabel;
+    public TMPro.TMP_Text nameLabel;
 
     /// <summary>Chores this character still has to finish (the Traitor gets fake ones).</summary>
     [HideInInspector] public List<TaskStation> tasks = new List<TaskStation>();
@@ -40,9 +40,23 @@ public class Character : MonoBehaviour
     {
         Customizer = GetComponentInChildren<CharacterCustomizer>(true);
         Anim = GetComponentInChildren<KnightAnimator>(true);
+        if (isPlayer && Customizer)
+        {
+            color = PlayerProfile.Color;          // the player's own knight (Home / Wardrobe)
+            PlayerProfile.Apply(Customizer);
+        }
         if (Customizer) Customizer.SetColor(color);
         SetTint(color);
         if (nameLabel) { nameLabel.text = isPlayer ? "You" : displayName; nameLabel.color = Color.Lerp(color, Color.white, 0.55f); }
+    }
+
+    /// <summary>Give this knight another player colour (used to avoid clashing with the player).</summary>
+    public void Recolor(Color c)
+    {
+        color = c;
+        if (Customizer) Customizer.SetColor(c);
+        SetTint(c);
+        if (nameLabel && IsAlive) nameLabel.color = Color.Lerp(color, Color.white, 0.55f);
     }
 
     void SetTint(Color c)

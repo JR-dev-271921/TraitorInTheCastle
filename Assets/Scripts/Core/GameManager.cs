@@ -61,7 +61,13 @@ public class GameManager : MonoBehaviour
     public bool PlayerIsTraitor => Player != null && Player.isTraitor;
     public int TotalTasks { get; private set; }
     public int DoneTasks { get; private set; }
-    public bool PlayerBellUsed { get; private set; }
+    int bellsUsed;
+    float bellReadyAt;
+    /// <summary>Great Bell uses left for the player this match (host rule).</summary>
+    public int BellsLeft => Mathf.Max(0, MatchSettings.GreatBells - bellsUsed);
+    public bool PlayerBellUsed => BellsLeft <= 0;
+    /// <summary>Seconds until the Great Bell can be rung again (host rule "Bell Cooldown").</summary>
+    public float BellCooldownLeft => Mathf.Max(0f, bellReadyAt - Time.time);
     public bool PlayerWon { get; private set; }
     public string EndReason { get; private set; }
     public string LastMeetingResult { get; private set; }
@@ -76,6 +82,10 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         I = this;
+        // Host rules from the Lobby.
+        choresPerPlayer = MatchSettings.ChoresPerKnight;
+        killCooldown = MatchSettings.KillCooldown;
+        meetingVoteTime = MatchSettings.VoteTime;
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
         characters = FindObjectsByType<Character>(FindObjectsSortMode.None)
@@ -104,9 +114,28 @@ public class GameManager : MonoBehaviour
             c.tasks = pool.OrderBy(_ => Random.value).Take(choresPerPlayer).ToList();
             if (!c.isTraitor) TotalTasks += c.tasks.Count;
         }
-        PlayerKillCooldown = firstKillCooldown;
+        PlayerKillCooldown = Mathf.Min(firstKillCooldown, killCooldown);
         Debug.Log($"[Game] Traitor is {(Traitor ? Traitor.displayName : "nobody")}. Player chores: {string.Join(", ", Player ? Player.tasks.Select(t => t.choreName) : new string[0])}");
     }
+
+    void Start()
+    {
+        // The player wears their own colour + outfit; bots that would clash get another palette colour.
+        if (Player == null) return;
+        var used = new List<Color> { Player.color };
+        foreach (var c in characters)
+        {
+            if (c == Player) continue;
+            if (used.Any(u => Similar(u, c.color)))
+            {
+                var free = PlayerProfile.Palette.FirstOrDefault(p => !used.Any(u => Similar(u, p)) && characters.All(o => o == c || !Similar(o.color, p)));
+                if (free.a > 0) c.Recolor(free);
+            }
+            used.Add(c.color);
+        }
+    }
+
+    static bool Similar(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.15f;
 
     void OnDestroy() { if (I == this) I = null; }
 
@@ -131,6 +160,7 @@ public class GameManager : MonoBehaviour
             VisionMask.I.darkRadius = SightRange + 1.5f;
         }
         State = GameState.Playing;
+        bellReadyAt = Time.time + MatchSettings.BellCooldown;
         Debug.Log($"[Game] Match started at {TimeOfDay} (sight {SightRange} m)");
     }
 
@@ -206,7 +236,7 @@ public class GameManager : MonoBehaviour
         return UseKind.None;
     }
 
-    public bool CanRingBell() => PlayerFree && !PlayerBellUsed && greatBell != null &&
+    public bool CanRingBell() => PlayerFree && !PlayerBellUsed && BellCooldownLeft <= 0f && greatBell != null &&
                                  FlatDist(greatBell.position, Player.transform.position) < interactRange + 1.2f;
 
     public Character KnockOutTarget()
@@ -246,7 +276,7 @@ public class GameManager : MonoBehaviour
     public void PlayerRingBell()
     {
         if (!CanRingBell()) return;
-        PlayerBellUsed = true;
+        bellsUsed++;
         StartMeeting(Player, "You rang the Great Bell!");
     }
 
@@ -430,6 +460,8 @@ public class GameManager : MonoBehaviour
         {
             string reveal = ejected.isTraitor ? $"{(ejected.isPlayer ? "You were" : ejected.displayName + " was")} the Traitor!"
                                               : $"{(ejected.isPlayer ? "You were" : ejected.displayName + " was")} NOT the Traitor.";
+            if (!MatchSettings.ConfirmEjects && !ejected.isTraitor && !ejected.isPlayer)
+                reveal = $"Was {ejected.displayName} the Traitor? Nobody knows...";   // host rule: Confirm Ejects off
             LastMeetingResult = $"{ejected.displayName} thrown into the moat. {reveal}";
             Debug.Log($"[Meeting] {LastMeetingResult}");
             yield return MoatThrow(ejected, reveal);
@@ -446,6 +478,7 @@ public class GameManager : MonoBehaviour
         if (CheckTraitorWin() || CheckTaskWin()) yield break;
 
         State = GameState.Playing;
+        bellReadyAt = Time.time + MatchSettings.BellCooldown;
         foreach (var c in characters)
         {
             if (c.Anim) c.Anim.ClearOverride();
@@ -508,5 +541,17 @@ public class GameManager : MonoBehaviour
         GameUI.I?.ShowEnd(PlayerWon, reason, Traitor ? (Traitor.isPlayer ? "you" : Traitor.displayName) : "nobody");
     }
 
-    public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    /// <summary>PLAY AGAIN: reload the castle and start straight away with the same rules.</summary>
+    public void Restart()
+    {
+        MatchSettings.StartOnLoad = true;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    /// <summary>Back to the Home screen (if it is in the build), otherwise restart.</summary>
+    public void GoHome()
+    {
+        if (Application.CanStreamedLevelBeLoaded(MatchSettings.HomeScene)) SceneManager.LoadScene(MatchSettings.HomeScene);
+        else Restart();
+    }
 }

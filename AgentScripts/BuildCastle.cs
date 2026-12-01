@@ -1424,15 +1424,7 @@ public static class BuildCastle
         if (!isPlayer) cust.Randomize(new System.Random(displayName.GetHashCode()), 0.65f);
         var camTarget = new GameObject("CamTarget").transform; camTarget.SetParent(root.transform); camTarget.position = pos + Vector3.up * 1.2f;
 
-        var labelGo = new GameObject("NameLabel");
-        labelGo.transform.SetParent(root.transform);
-        labelGo.transform.position = pos + Vector3.up * 2.9f;
-        var tm = labelGo.AddComponent<TextMesh>();
-        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        tm.font = font; tm.fontSize = 64; tm.characterSize = 0.06f; tm.anchor = TextAnchor.MiddleCenter;
-        tm.alignment = TextAlignment.Center; tm.text = isPlayer ? "You" : displayName; tm.color = Color.white;
-        labelGo.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-        labelGo.AddComponent<Billboard>();
+        var tm = Candy.NameTag(root.transform, isPlayer ? "You" : displayName, Color.white, new Vector3(0, 2.75f, 0));
 
         var ch = root.AddComponent<Character>();
         ch.displayName = displayName; ch.color = color; ch.isPlayer = isPlayer;

@@ -1,3 +1,4 @@
+using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,7 +23,7 @@ public class CopyScrollGame : MiniGame
     readonly List<Image> dots = new List<Image>();
     public List<Vector2> Checkpoints { get; } = new List<Vector2>();
     int letterIndex, next;
-    Text title;
+    TMP_Text title;
     RectTransform quill;
 
     protected override void Build()

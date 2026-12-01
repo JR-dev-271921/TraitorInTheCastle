@@ -205,7 +205,9 @@ public static class KnightSetup
         {
             ch.color = color;
             ch.tintRenderers = new Renderer[0];
-            if (ch.nameLabel) ch.nameLabel.transform.localPosition = new Vector3(0, 2.9f, 0);
+            var oldLabel = root.transform.Find("NameLabel");
+            if (oldLabel) Object.DestroyImmediate(oldLabel.gameObject);
+            ch.nameLabel = Candy.NameTag(root.transform, ch.isPlayer ? "You" : ch.displayName, Color.white, new Vector3(0, 2.75f, 0));
             EditorUtility.SetDirty(ch);
         }
         return cust;

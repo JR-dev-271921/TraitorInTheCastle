@@ -1,3 +1,4 @@
+using TMPro;
 using System;
 using System.Collections;
 using UnityEngine;
@@ -11,7 +12,7 @@ using UnityEngine.UI;
 public abstract class MiniGame : MonoBehaviour
 {
     protected RectTransform area;
-    protected Text hint;
+    protected TMP_Text hint;
     RectTransform progressFill;
     Action onDone;
     public Action<float> onProgress;
@@ -94,7 +95,7 @@ public abstract class MiniGame : MonoBehaviour
         return img;
     }
 
-    protected Text DecoText(Transform parent, string text, int size, Color c, Vector2 pos, Vector2 sizeDelta)
+    protected TMP_Text DecoText(Transform parent, string text, int size, Color c, Vector2 pos, Vector2 sizeDelta)
     {
         return UIKit.CLabel(parent, text, size, c, pos, sizeDelta, true);
     }
