@@ -6,6 +6,7 @@ Shader "TITC/FXUnlit"
     {
         _Color ("Color", Color) = (1,1,1,1)
         _Mode ("Mode", Float) = 0
+        _Flicker ("Flicker", Float) = 0
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("ZTest", Float) = 4
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst Blend", Float) = 10
     }
@@ -26,6 +27,7 @@ Shader "TITC/FXUnlit"
 
             float4 _Color;
             float _Mode;
+            float _Flicker;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
@@ -36,6 +38,15 @@ Shader "TITC/FXUnlit"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 o.color = v.color * _Color;
+                if (_Flicker > 0)
+                {
+                    // Per-torch flicker driven by world position, so static batching keeps working.
+                    float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+                    float seed = dot(floor(wp * 2.0), float3(12.9898, 78.233, 37.719));
+                    float t = _Time.y * 9.0 + frac(sin(seed) * 43758.5453) * 6.283;
+                    float f = 0.78 + 0.12 * sin(t) + 0.10 * sin(t * 2.3 + 1.7);
+                    o.color.rgb *= lerp(1.0, f, _Flicker);
+                }
                 return o;
             }
 

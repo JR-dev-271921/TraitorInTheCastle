@@ -34,6 +34,9 @@ public class GameUI : MonoBehaviour
     Button skipButton;
     public bool MeetingOpen => meetingPanel != null;
     public GameObject EndPanel { get; private set; }
+    public GameObject LobbyPanel { get; private set; }
+    TimeOfDayChoice lobbyChoice;
+    readonly Dictionary<TimeOfDayChoice, Image> lobbyButtons = new Dictionary<TimeOfDayChoice, Image>();
     public bool UseGlowing => useGlow && useGlow.enabled;
     public string LastToast { get; private set; }
 
@@ -42,6 +45,50 @@ public class GameUI : MonoBehaviour
         I = this;
         EnsureEventSystem();
         Build();
+    }
+
+    void Start() => ShowLobby();
+
+    // ---------------- Lobby ----------------
+
+    void ShowLobby()
+    {
+        lobbyChoice = GameManager.SavedChoice;
+        LobbyPanel = UIKit.Stretch(root, "Lobby", new Color(0.04f, 0.03f, 0.06f, 0.94f)).gameObject;
+        var t = LobbyPanel.transform;
+        UIKit.CLabel(t, "TRAITOR IN THE CASTLE", 110, Gold, new Vector2(0, 330), new Vector2(1800, 150), true);
+        UIKit.CLabel(t, "One of the six knights is a Traitor. Do your chores, watch closely, ring the Great Bell.", 38, new Color(0.9f, 0.85f, 0.75f), new Vector2(0, 220), new Vector2(1700, 60));
+        UIKit.CLabel(t, "Time of day", 52, Color.white, new Vector2(0, 110), new Vector2(800, 70), true);
+        var opts = new[] { (TimeOfDayChoice.Day, "DAY", new Color(0.85f, 0.7f, 0.3f)), (TimeOfDayChoice.Night, "NIGHT", new Color(0.2f, 0.25f, 0.55f)), (TimeOfDayChoice.Random, "RANDOM", new Color(0.4f, 0.3f, 0.45f)) };
+        for (int i = 0; i < opts.Length; i++)
+        {
+            var (choice, label, col) = opts[i];
+            var b = UIKit.CButton(t, label, 46, col, new Vector2(-380 + i * 380, 0), new Vector2(330, 120), () => SelectTime(choice));
+            lobbyButtons[choice] = b.GetComponent<Image>();
+        }
+        UIKit.CLabel(t, "Day: sunlit halls, see ~9 m.   Night: torchlight and shadows, see ~6 m.", 34, new Color(0.75f, 0.75f, 0.8f), new Vector2(0, -110), new Vector2(1700, 50));
+        UIKit.CButton(t, "START", 64, new Color(0.25f, 0.55f, 0.25f), new Vector2(0, -260), new Vector2(480, 150), StartPressed);
+        SelectTime(lobbyChoice);
+    }
+
+    void SelectTime(TimeOfDayChoice c)
+    {
+        lobbyChoice = c;
+        foreach (var kv in lobbyButtons)
+        {
+            kv.Value.rectTransform.localScale = Vector3.one * (kv.Key == c ? 1.12f : 0.95f);
+            if (!kv.Value.TryGetComponent<Outline>(out var o)) o = kv.Value.gameObject.AddComponent<Outline>();
+            o.effectColor = kv.Key == c ? Color.white : Color.clear; o.effectDistance = new Vector2(6, -6);
+        }
+    }
+
+    public TimeOfDayChoice LobbyChoice => lobbyChoice;
+
+    public void StartPressed()
+    {
+        GameManager.I?.StartMatch(lobbyChoice);
+        if (LobbyPanel) Destroy(LobbyPanel);
+        LobbyPanel = null;
     }
 
     void OnDestroy() { if (I == this) I = null; }
@@ -222,17 +269,34 @@ public class GameUI : MonoBehaviour
             new Vector2(-15, -15), new Vector2(90, 90), CloseMinigame, UIKit.Circle);
         var content = UIKit.Rect(panel.transform, "Content", Vector2.zero, Vector2.one, UIKit.C, new Vector2(0, -45), new Vector2(-40, -130));
 
-        MiniGame game;
-        switch (station.kind)
+        var go = content.gameObject;
+        MiniGame game = station.kind switch
         {
-            case MiniGameKind.StirStew: game = content.gameObject.AddComponent<StirStewGame>(); break;
-            case MiniGameKind.SharpenSword: game = content.gameObject.AddComponent<SharpenSwordGame>(); break;
-            case MiniGameKind.RingBells: game = content.gameObject.AddComponent<RingBellsGame>(); break;
-            default:
-                var ph = content.gameObject.AddComponent<PlaceholderGame>();
-                ph.action = station.placeholderAction;
-                game = ph;
-                break;
+            MiniGameKind.StirStew => go.AddComponent<StirStewGame>(),
+            MiniGameKind.SharpenSword => go.AddComponent<SharpenSwordGame>(),
+            MiniGameKind.RingBells => go.AddComponent<RingBellsGame>(),
+            MiniGameKind.Chandelier => go.AddComponent<ChandelierGame>(),
+            MiniGameKind.CopyScroll => go.AddComponent<CopyScrollGame>(),
+            MiniGameKind.CountCoins => go.AddComponent<CountCoinsGame>(),
+            MiniGameKind.PumpBellows => go.AddComponent<PumpBellowsGame>(),
+            MiniGameKind.OilChains => go.AddComponent<OilChainsGame>(),
+            MiniGameKind.WaterHerbs => go.AddComponent<WaterHerbsGame>(),
+            MiniGameKind.NailHorseshoe => go.AddComponent<NailHorseshoeGame>(),
+            MiniGameKind.RaisePortcullis => go.AddComponent<RaisePortcullisGame>(),
+            MiniGameKind.RaiseBanner => go.AddComponent<RaiseBannerGame>(),
+            MiniGameKind.DrawWater => go.AddComponent<DrawWaterGame>(),
+            _ => go.AddComponent<PlaceholderGame>(),
+        };
+        if (game is PlaceholderGame ph) ph.action = station.placeholderAction;
+        if (station.IsVisual)
+        {
+            bool reportedDone = false;
+            game.onProgress = p =>
+            {
+                if (reportedDone) return;
+                GameManager.I?.PlayerTaskProgress(station, p);
+                reportedDone = p >= 1f;
+            };
         }
         ActiveMiniGame = game;
         game.Setup(content, () =>
@@ -245,6 +309,8 @@ public class GameUI : MonoBehaviour
 
     public void CloseMinigame()
     {
+        var p = GameManager.I?.Player;
+        if (p) p.SetWorking(false);
         if (minigameWindow) Destroy(minigameWindow);
         minigameWindow = null;
         ActiveMiniGame = null;

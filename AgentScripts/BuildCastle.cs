@@ -22,7 +22,7 @@ public static class BuildCastle
 {
     const string ScenePath = "Assets/Scenes/Castle.unity";
     const string MatDir = "Assets/Materials";
-    const int WallLayer = 8, MaskLayer = 9;
+    const int WallLayer = 8, MaskLayer = 9, CharLayer = 10, RoofLayer = 11;
     const float WallH = 3.5f, WallT = 0.5f, FloorBottom = -1.6f, WaterY = -1.0f;
 
     // ---------------- Grid ----------------
@@ -63,6 +63,7 @@ public static class BuildCastle
         SetupLayers();
         SetupRendering();
         InitFlame();
+        dynamicObjects.Clear();
 
         grid = new int[NX, NZ];
         regions = new List<Region>();
@@ -113,15 +114,18 @@ public static class BuildCastle
         Corridor(castle, "Garden Gate", 4f, corridorFloor, stone, (60, -4), (66, -4), (66, 2), (72, 2));
 
         BuildFloorsAndWalls(castle);
+        BuildRoofs(castle);
         StairSteps(castle, stairs);
         Crenellations(castle, wallWalk);
         BuildProps(castle);
         BuildSecretPassages(castle);
+        BuildLightProbes(castle);
+        ApplyStaticFlags(castle);
 
         // Moat: water all around the castle foundations.
         var water = Prim(null, "Moat", PrimitiveType.Cube, new Vector3(10, WaterY - 0.05f, -8), new Vector3(700, 0.1f, 700),
             Mat("MoatWater", new Color(0.06f, 0.16f, 0.24f), 0.1f, 0.92f), collider: false);
-        water.isStatic = true;
+        GameObjectUtility.SetStaticEditorFlags(water, StaticEditorFlags.BatchingStatic); // lit by the ambient probe, no lightmap
 
         // ---- NavMesh ----
         var surface = castle.gameObject.AddComponent<NavMeshSurface>();
@@ -153,6 +157,8 @@ public static class BuildCastle
         var layers = tm.FindProperty("layers");
         layers.GetArrayElementAtIndex(WallLayer).stringValue = "VisionBlocker";
         layers.GetArrayElementAtIndex(MaskLayer).stringValue = "VisionMask";
+        layers.GetArrayElementAtIndex(CharLayer).stringValue = "Characters";
+        layers.GetArrayElementAtIndex(RoofLayer).stringValue = "Roof";
         tm.ApplyModifiedProperties();
     }
 
@@ -171,18 +177,20 @@ public static class BuildCastle
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
         PlayerSettings.productName = "Traitor in the Castle";
 
-        // Night time: dim moon, low ambient. Torches and the player's lantern do the rest.
+        // Two baked directional lights: the Sun (Day scenario) and the Moon (Night scenario).
         var light = GameObject.Find("Directional Light");
-        if (light)
-        {
-            light.name = "Moonlight";
-            light.transform.rotation = Quaternion.Euler(60f, -30f, 0f);
-            var l = light.GetComponent<Light>();
-            l.intensity = 0.35f; l.color = new Color(0.6f, 0.7f, 1f); l.shadows = LightShadows.Soft;
-        }
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.4f, 0.38f, 0.44f);
+        if (light) Object.DestroyImmediate(light);
+        var sun = new GameObject("Sun").AddComponent<Light>();
+        sun.type = LightType.Directional; sun.transform.rotation = SunRotation;
+        sun.color = new Color(1f, 0.93f, 0.8f); sun.intensity = 2.4f; sun.shadows = LightShadows.Soft;
+        sun.lightmapBakeType = LightmapBakeType.Baked;
+        var moon = new GameObject("Moon").AddComponent<Light>();
+        moon.type = LightType.Directional; moon.transform.rotation = Quaternion.Euler(62f, 25f, 0f);
+        moon.color = new Color(0.4f, 0.5f, 0.95f); moon.intensity = 0.28f; moon.shadows = LightShadows.Soft;
+        moon.lightmapBakeType = LightmapBakeType.Baked;
         RenderSettings.fog = false;
+        RenderSettings.skybox = null;
+        SetAmbient(TimeOfDay.Day);
     }
 
     // ---------------- Corridors / areas ----------------
@@ -318,7 +326,7 @@ public static class BuildCastle
             var p = start + dir * d;
             // Only on real wall (the cell on the far side is empty) and on this region's floor.
             if (RegionAt(p + toFloor * 0.3f) != reg || RegionAt(p - toFloor * 0.3f) != 0) continue;
-            Torch(parent, p + toFloor * (WallT / 2 + 0.12f), toFloor, r.room ? 9f : 7f);
+            Torch(parent, p + toFloor * (WallT / 2 + 0.12f), toFloor, r.room ? 8f : 5f);
         }
     }
 
@@ -328,21 +336,198 @@ public static class BuildCastle
         return At(i, j);
     }
 
-    static Material flameMat;
+    static Material flameMat, fireParticleMat;
+    static readonly Quaternion SunRotation = Quaternion.Euler(52f, -35f, 0f);
+    /// <summary>Objects that move at runtime (secret doors, banner, bells): never static.</summary>
+    static readonly HashSet<GameObject> dynamicObjects = new HashSet<GameObject>();
+
+    /// <summary>Wall torch: iron sconce (always there), flame + fire particles + baked light (night only).</summary>
     static void Torch(Transform parent, Vector3 wallPoint, Vector3 outward, float range)
     {
         var t = new GameObject("Torch").transform; t.SetParent(parent);
         t.position = wallPoint + Vector3.up * 2.2f;
         t.rotation = Quaternion.LookRotation(outward);
-        var stick = Prim(t, "Bracket", PrimitiveType.Cube, t.position + Vector3.down * 0.25f + outward * 0.1f, new Vector3(0.12f, 0.5f, 0.12f), Mat("Iron", new Color(0.15f, 0.15f, 0.17f), 0.6f, 0.4f), collider: false);
+        var iron = Mat("Iron", new Color(0.15f, 0.15f, 0.17f), 0.6f, 0.4f);
+        var stick = Prim(t, "Sconce", PrimitiveType.Cube, t.position + Vector3.down * 0.25f + outward * 0.1f, new Vector3(0.12f, 0.5f, 0.12f), iron, collider: false);
         stick.transform.rotation = Quaternion.LookRotation(outward) * Quaternion.Euler(-20, 0, 0);
-        Prim(t, "Flame", PrimitiveType.Sphere, t.position + outward * 0.18f + Vector3.up * 0.1f, Vector3.one * 0.28f, flameMat, collider: false)
-            .GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-        var lgo = new GameObject("Light"); lgo.transform.SetParent(t);
-        lgo.transform.position = t.position + outward * 0.5f + Vector3.up * 0.2f;
-        var l = lgo.AddComponent<Light>();
-        l.type = LightType.Point; l.range = range; l.intensity = 3.6f; l.color = new Color(1f, 0.62f, 0.3f); l.shadows = LightShadows.None;
-        lgo.AddComponent<TorchFlicker>();
+        Prim(t, "Sconce Cup", PrimitiveType.Cylinder, t.position + outward * 0.18f - Vector3.up * 0.05f, new Vector3(0.22f, 0.08f, 0.22f), iron, collider: false);
+        Fire(t, t.position + outward * 0.18f + Vector3.up * 0.12f, 0.28f, range, 2.2f, t.position + outward * 0.5f + Vector3.up * 0.2f);
+    }
+
+    /// <summary>A flame with fire particles and a baked Night light, managed by a TorchSconce.</summary>
+    static TorchSconce Fire(Transform parent, Vector3 flamePos, float size, float range, float intensity, Vector3 lightPos, bool withLight = true)
+    {
+        var holder = new GameObject("Fire").transform; holder.SetParent(parent); holder.position = flamePos;
+        var sc = holder.gameObject.AddComponent<TorchSconce>();
+        var flame = Prim(holder, "Flame", PrimitiveType.Sphere, flamePos, new Vector3(size, size * 1.3f, size), flameMat, collider: false);
+        flame.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        sc.flame = flame;
+
+        var psGo = new GameObject("Fire Particles"); psGo.transform.SetParent(holder); psGo.transform.position = flamePos;
+        var ps = psGo.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true; main.playOnAwake = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
+        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.35f, size * 0.7f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.75f, 0.25f, 0.9f), new Color(1f, 0.4f, 0.1f, 0.8f));
+        main.maxParticles = 30;
+        var em = ps.emission; em.rateOverTime = 16f;
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 8f; shape.radius = size * 0.2f; shape.rotation = new Vector3(-90f, 0, 0);
+        var col = ps.colorOverLifetime; col.enabled = true;
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(0.9f, 0.25f, 0.05f), 1f) },
+                  new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+        var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0.2f));
+        var pr = psGo.GetComponent<ParticleSystemRenderer>(); pr.sharedMaterial = fireParticleMat; pr.shadowCastingMode = ShadowCastingMode.Off; pr.receiveShadows = false;
+        psGo.SetActive(false);
+        sc.fire = ps;
+        dynamicObjects.Add(psGo);
+
+        if (withLight)
+        {
+            var l = new GameObject("Baked Light").AddComponent<Light>();
+            l.transform.SetParent(holder); l.transform.position = lightPos;
+            l.type = LightType.Point; l.range = range; l.intensity = intensity; l.color = new Color(1f, 0.6f, 0.28f);
+            l.shadows = LightShadows.Hard; l.lightmapBakeType = LightmapBakeType.Baked;
+            sc.bakedLight = l;
+        }
+        return sc;
+    }
+
+    /// <summary>Outdoor lamp post (Courtyard, pond): iron pole with a lantern that burns at night.</summary>
+    static void LampPost(Transform parent, Vector3 pos, float height = 3.2f)
+    {
+        var t = new GameObject("Lamp Post").transform; t.SetParent(parent); t.position = pos;
+        var iron = Mat("Iron", new Color(0.15f, 0.15f, 0.17f), 0.6f, 0.4f);
+        Prim(t, "Pole", PrimitiveType.Cylinder, pos + Vector3.up * height / 2, new Vector3(0.16f, height / 2, 0.16f), iron);
+        Box(t, "Lantern Cap", pos + Vector3.up * (height + 0.32f), new Vector3(0.55f, 0.08f, 0.55f), iron).GetComponent<Collider>().enabled = false;
+        Box(t, "Lantern Base", pos + Vector3.up * (height - 0.02f), new Vector3(0.45f, 0.06f, 0.45f), iron).GetComponent<Collider>().enabled = false;
+        Fire(t, pos + Vector3.up * (height + 0.12f), 0.24f, 8f, 2f, pos + Vector3.up * (height + 0.15f));
+    }
+
+    static void SetAmbient(TimeOfDay tod)
+    {
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientIntensity = 1f;
+        if (tod == TimeOfDay.Day)
+        {
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.85f);
+            RenderSettings.ambientEquatorColor = new Color(0.5f, 0.5f, 0.5f);
+            RenderSettings.ambientGroundColor = new Color(0.3f, 0.27f, 0.22f);
+        }
+        else
+        {
+            RenderSettings.ambientSkyColor = new Color(0.12f, 0.15f, 0.28f);
+            RenderSettings.ambientEquatorColor = new Color(0.08f, 0.09f, 0.15f);
+            RenderSettings.ambientGroundColor = new Color(0.03f, 0.03f, 0.04f);
+        }
+    }
+
+    // ---------------- Roofs, sun shafts, light probes, static flags ----------------
+
+    static readonly HashSet<string> OpenAir = new HashSet<string> { "Courtyard", "Herb Garden", "Wall-walk", "Watchtower" };
+
+    /// <summary>
+    /// Roofs over the indoor rooms and corridors with regular skylights. Roofs live on the Roof layer,
+    /// which no camera renders, so the top-down view stays clear, but the lightmapper still sees them:
+    /// the Day sun only reaches the floor through skylights and doorways (light shafts on the floor).
+    /// </summary>
+    static void BuildRoofs(Transform castle)
+    {
+        var roofs = new GameObject("Roofs").transform; roofs.SetParent(castle);
+        var shafts = new GameObject("Sun Shafts").transform; shafts.SetParent(castle);
+        var roofMat = Mat("Roof", new Color(0.3f, 0.25f, 0.22f));
+        var shaftMat = FXMat("FX_SunShaft", new Color(1f, 0.9f, 0.65f, 0.05f), 0, 4, 3001, additive: true);
+        const int T = 4; // 2 m tiles
+        int tx = NX / T, tz = NZ / T;
+        var roofed = new bool[tx, tz];
+        var sunDir = SunRotation * Vector3.forward;
+        for (int a = 0; a < tx; a++)
+            for (int b = 0; b < tz; b++)
+            {
+                int indoorCells = 0, mainCells = 0;
+                for (int i = 0; i < T; i++)
+                    for (int j = 0; j < T; j++)
+                    {
+                        int r = grid[a * T + i, b * T + j];
+                        if (r == 0 || OpenAir.Contains(regions[r - 1].name)) continue;
+                        indoorCells++;
+                        if (regions[r - 1].room) mainCells++;
+                    }
+                if (indoorCells == 0) continue;
+                bool skylight = mainCells == T * T ? (a % 5 == 2 && b % 4 == 1) : (mainCells == 0 && (a + b) % 5 == 0);
+                if (skylight)
+                {
+                    var hole = new Vector3(MinX + (a + 0.5f) * T * Cell, WallH + 0.2f, MinZ + (b + 0.5f) * T * Cell);
+                    float len = hole.y / -sunDir.y;
+                    var end = hole + sunDir * len;
+                    var beam = Box(shafts, "Sun Shaft", (hole + end) / 2, new Vector3(1.7f, 1.7f, len), shaftMat);
+                    beam.transform.rotation = Quaternion.LookRotation(sunDir);
+                    Object.DestroyImmediate(beam.GetComponent<Collider>());
+                    beam.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                    continue;
+                }
+                roofed[a, b] = true;
+            }
+        // Merge roof tiles into strips per row.
+        int count = 0;
+        for (int b = 0; b < tz; b++)
+        {
+            int a = 0;
+            while (a < tx)
+            {
+                if (!roofed[a, b]) { a++; continue; }
+                int start = a;
+                while (a < tx && roofed[a, b]) a++;
+                float x0 = MinX + start * T * Cell - 0.3f, x1 = MinX + a * T * Cell + 0.3f;
+                float z0 = MinZ + b * T * Cell - 0.3f, z1 = MinZ + (b + 1) * T * Cell + 0.3f;
+                var roof = Box(roofs, "Roof", new Vector3((x0 + x1) / 2, WallH + 0.2f, (z0 + z1) / 2), new Vector3(x1 - x0, 0.4f, z1 - z0), roofMat);
+                Object.DestroyImmediate(roof.GetComponent<Collider>());
+                roof.layer = RoofLayer;
+                var so = new SerializedObject(roof.GetComponent<MeshRenderer>());
+                so.FindProperty("m_ScaleInLightmap").floatValue = 0f; // casts shadows in the bake, takes no lightmap space
+                so.ApplyModifiedPropertiesWithoutUndo();
+                count++;
+            }
+        }
+        Debug.Log($"[Build] {count} roof strips, {shafts.childCount} sun shafts");
+    }
+
+    static void BuildLightProbes(Transform castle)
+    {
+        var positions = new List<Vector3>();
+        const int step = 8; // every 4 m
+        for (int i = step / 2; i < NX; i += step)
+            for (int j = step / 2; j < NZ; j += step)
+            {
+                if (grid[i, j] == 0) continue;
+                float x = MinX + (i + 0.5f) * Cell, z = MinZ + (j + 0.5f) * Cell;
+                positions.Add(new Vector3(x, 0.9f, z));
+                positions.Add(new Vector3(x, 2.6f, z));
+            }
+        var go = new GameObject("Light Probes"); go.transform.SetParent(castle);
+        go.AddComponent<LightProbeGroup>().probePositions = positions.ToArray();
+        Debug.Log($"[Build] {positions.Count} light probes");
+    }
+
+    /// <summary>Static flags: environment = Contribute GI + static batching; FX = batching only; movers = none.</summary>
+    static void ApplyStaticFlags(Transform castle)
+    {
+        foreach (var r in castle.GetComponentsInChildren<Renderer>(true))
+        {
+            var go = r.gameObject;
+            bool dynamic = false;
+            for (var t = go.transform; t != null; t = t.parent)
+                if (dynamicObjects.Contains(t.gameObject) || t.GetComponent<SecretPassage>()) { dynamic = true; break; }
+            if (dynamic || r is ParticleSystemRenderer) { GameObjectUtility.SetStaticEditorFlags(go, 0); continue; }
+            bool fx = r.sharedMaterial && r.sharedMaterial.shader.name == "TITC/FXUnlit";
+            GameObjectUtility.SetStaticEditorFlags(go, fx ? StaticEditorFlags.BatchingStatic
+                : StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic);
+        }
+        foreach (var c in castle.GetComponentsInChildren<Collider>(true))
+            if (!c.GetComponent<Renderer>()) GameObjectUtility.SetStaticEditorFlags(c.gameObject, StaticEditorFlags.BatchingStatic);
     }
 
     static void StairSteps(Transform castle, List<(Vector2 a, Vector2 b, float w)> segs)
@@ -394,6 +579,7 @@ public static class BuildCastle
         var water = Mat("Water", new Color(0.1f, 0.25f, 0.38f), 0.1f, 0.95f);
         var cloth = Mat("Sack", new Color(0.7f, 0.62f, 0.45f));
         var paper = Mat("Parchment", new Color(0.9f, 0.85f, 0.7f));
+        var paperWhite = Mat("CandleWax", new Color(0.95f, 0.92f, 0.82f));
         var books = Mat("Books", new Color(0.45f, 0.18f, 0.12f));
         var steel = Mat("Steel", new Color(0.7f, 0.72f, 0.75f), 0.8f, 0.6f);
         var soil = Mat("Soil", new Color(0.3f, 0.2f, 0.12f));
@@ -415,7 +601,9 @@ public static class BuildCastle
         Box(cy, "Crate", new Vector3(17.6f, 1.8f, 15.1f), Vector3.one * 1.2f, wood);
         Box(cy, "Crate", new Vector3(-17, 0.5f, -14), Vector3.one * 1f, wood);
         Box(cy, "Crate", new Vector3(-18.5f, 0.5f, -15), Vector3.one * 1f, wood);
-        Station("Load the Cart", "Courtyard", MiniGameKind.Placeholder, "Tap to heave sacks onto the cart", new Vector3(-14, 0, 12), new Vector3(-14, 0, 9.2f));
+        Station("Draw Water", "Courtyard", MiniGameKind.DrawWater, "", new Vector3(0, 0, 1.8f), new Vector3(0, 0, 3.1f));
+        foreach (var p in new[] { new Vector3(-10, 0, 15), new Vector3(10, 0, 15), new Vector3(-10, 0, -15), new Vector3(10, 0, -15), new Vector3(-19, 0, -3), new Vector3(19, 0, 3) })
+            LampPost(cy, p);
 
         // ---------- Great Hall ----------
         var gh = G("Great Hall Props");
@@ -444,7 +632,17 @@ public static class BuildCastle
         Box(bell, "Beam", new Vector3(14, 3.4f, 58), new Vector3(3.2f, 0.35f, 0.35f), wood).GetComponent<Collider>().enabled = false;
         Prim(bell, "Bell", PrimitiveType.Cylinder, new Vector3(14, 2.5f, 58), new Vector3(1.5f, 0.6f, 1.5f), gold, collider: false);
         Prim(bell, "Bell Lip", PrimitiveType.Cylinder, new Vector3(14, 1.95f, 58), new Vector3(1.8f, 0.08f, 1.8f), gold, collider: false);
-        Station("Polish the Throne", "Great Hall", MiniGameKind.Placeholder, "Tap to polish the gold", new Vector3(0, 0, 62), new Vector3(0, 0, 58.6f));
+        // Chandelier hanging between the meeting area and the throne.
+        var chand = new GameObject("Chandelier").transform; chand.SetParent(gh); chand.position = new Vector3(0, 3.1f, 55.5f);
+        Prim(chand, "Chandelier Ring", PrimitiveType.Cylinder, new Vector3(0, 3.1f, 55.5f), new Vector3(3f, 0.04f, 3f), iron, collider: false);
+        for (int c = 0; c < 5; c++)
+        {
+            float a = c * Mathf.PI * 2f / 5f;
+            var cp = new Vector3(Mathf.Cos(a) * 1.35f, 3.3f, 55.5f + Mathf.Sin(a) * 1.35f);
+            Prim(chand, "Candle", PrimitiveType.Cylinder, cp, new Vector3(0.14f, 0.2f, 0.14f), paperWhite, collider: false);
+            Fire(chand, cp + Vector3.up * 0.32f, 0.14f, 9f, 2.2f, new Vector3(0, 3.0f, 55.5f), withLight: c == 0);
+        }
+        Station("Light the Chandelier", "Great Hall", MiniGameKind.Chandelier, "", new Vector3(0, 0, 55.5f), new Vector3(0, 0, 53.6f));
 
         // ---------- Kitchen ----------
         var k = G("Kitchen Props");
@@ -452,6 +650,9 @@ public static class BuildCastle
         Prim(k, "Stew", PrimitiveType.Cylinder, new Vector3(-50, 1.21f, 43), new Vector3(1.6f, 0.02f, 1.6f), Mat("Stew", new Color(0.55f, 0.3f, 0.12f)), collider: false);
         Box(k, "Fireplace", new Vector3(-50, 1.6f, 55.1f), new Vector3(6, 3.2f, 1.6f), Mat("Brick", new Color(0.5f, 0.24f, 0.17f)));
         Box(k, "Fire", new Vector3(-50, 0.5f, 54.2f), new Vector3(3, 0.8f, 0.3f), flameMat).GetComponent<Collider>().enabled = false;
+        var hearth = new GameObject("Hearth Light").AddComponent<Light>(); hearth.transform.SetParent(k);
+        hearth.transform.position = new Vector3(-50, 1.2f, 53.2f); hearth.type = LightType.Point; hearth.range = 8f; hearth.intensity = 2.2f;
+        hearth.color = new Color(1f, 0.5f, 0.2f); hearth.lightmapBakeType = LightmapBakeType.Baked; hearth.shadows = LightShadows.Hard; // the cooking fire never goes out
         foreach (var x in new[] { -58f, -42f })
         {
             Box(k, "Table", new Vector3(x, 0.45f, 38), new Vector3(4.5f, 0.9f, 1.8f), wood);
@@ -477,7 +678,7 @@ public static class BuildCastle
                 .transform.rotation = Quaternion.Euler(0, 40, 90);
         }
         Prim(lib, "Scroll Pile", PrimitiveType.Cylinder, new Vector3(39, 0.3f, 39), new Vector3(1.2f, 0.3f, 1.2f), paper);
-        Station("Shelve the Scrolls", "Library", MiniGameKind.Placeholder, "Tap to slide scrolls onto the shelf", new Vector3(47, 0, 51.5f), new Vector3(47, 0, 49.6f));
+        Station("Copy the Scroll", "Library", MiniGameKind.CopyScroll, "", new Vector3(47, 0, 51.5f), new Vector3(47, 0, 49.6f));
 
         // ---------- Treasury ----------
         var tr = G("Treasury Props");
@@ -495,21 +696,21 @@ public static class BuildCastle
         Box(gate, "Gate Rail", new Vector3(55, 3.1f, 81.5f), new Vector3(10, 0.2f, 0.2f), iron).GetComponent<Collider>().enabled = false;
         Box(gate, "Gate Blocker", new Vector3(55, 1.6f, 81.5f), new Vector3(10, 3.2f, 0.3f), iron).GetComponent<Renderer>().enabled = false;
         Box(gate, "Padlock", new Vector3(54.8f, 1.2f, 81.3f), new Vector3(0.35f, 0.45f, 0.2f), gold).GetComponent<Collider>().enabled = false;
-        Station("Count the Coins", "Treasury", MiniGameKind.Placeholder, "Tap to count the gold coins", new Vector3(47, 0, 77.5f), new Vector3(47, 0, 75.4f));
+        Station("Count the Coins", "Treasury", MiniGameKind.CountCoins, "", new Vector3(47, 0, 77.5f), new Vector3(47, 0, 75.4f));
 
         // ---------- Forge ----------
         var fo = G("Forge Props");
         Box(fo, "Furnace", new Vector3(-61, 1.5f, -2.5f), new Vector3(4, 3, 3), Mat("Brick", new Color(0.5f, 0.24f, 0.17f)));
         Box(fo, "Furnace Mouth", new Vector3(-59f, 0.9f, -2.5f), new Vector3(0.1f, 1.2f, 1.6f), flameMat).GetComponent<Collider>().enabled = false;
         var glow = new GameObject("Furnace Glow").AddComponent<Light>(); glow.transform.SetParent(fo);
-        glow.transform.position = new Vector3(-58, 1.2f, -2.5f); glow.type = LightType.Point; glow.range = 9; glow.intensity = 3f; glow.color = new Color(1f, 0.45f, 0.15f);
-        glow.gameObject.AddComponent<TorchFlicker>();
+        glow.transform.position = new Vector3(-58, 1.2f, -2.5f); glow.type = LightType.Point; glow.range = 8; glow.intensity = 2.4f; glow.color = new Color(1f, 0.45f, 0.15f);
+        glow.lightmapBakeType = LightmapBakeType.Baked; glow.shadows = LightShadows.Hard; // the forge burns day and night
         Box(fo, "Bellows", new Vector3(-57.5f, 0.5f, 0.5f), new Vector3(1.4f, 0.6f, 2.2f), Mat("Leather", new Color(0.35f, 0.22f, 0.12f)));
         Box(fo, "Anvil Base", new Vector3(-53, 0.4f, -9), new Vector3(0.8f, 0.8f, 0.8f), darkWood);
         Box(fo, "Anvil", new Vector3(-53, 1.0f, -9), new Vector3(1.6f, 0.4f, 0.7f), iron);
         Prim(fo, "Quench Barrel", PrimitiveType.Cylinder, new Vector3(-50, 0.5f, -14), new Vector3(1.2f, 0.5f, 1.2f), wood);
         Prim(fo, "Coal Pile", PrimitiveType.Sphere, new Vector3(-62, 0.3f, -14), new Vector3(2.5f, 0.8f, 2.5f), Mat("Coal", new Color(0.08f, 0.08f, 0.08f)));
-        Station("Pump the Bellows", "Forge", MiniGameKind.Placeholder, "Tap to pump the bellows", new Vector3(-57.5f, 0, 0.5f), new Vector3(-55.4f, 0, 0.5f));
+        Station("Pump the Bellows", "Forge", MiniGameKind.PumpBellows, "", new Vector3(-57.5f, 0, 0.5f), new Vector3(-55.4f, 0, 0.5f));
 
         // ---------- Armoury ----------
         var ar = G("Armoury Props");
@@ -544,7 +745,7 @@ public static class BuildCastle
             for (int link = 0; link < 5; link++)
                 Prim(du, "Chain", PrimitiveType.Cylinder, new Vector3(-48.6f, 2.8f - link * 0.3f, z), new Vector3(0.08f, 0.14f, 0.08f), iron, collider: false);
         Box(du, "Shackle Block", new Vector3(-54, 0.4f, -99), new Vector3(1.5f, 0.8f, 1.5f), Mat("DarkStone", new Color(0.26f, 0.24f, 0.26f)));
-        Station("Check the Cell Locks", "Dungeon", MiniGameKind.Placeholder, "Tap to rattle each lock", new Vector3(-62, 0, -93), new Vector3(-59.6f, 0, -93));
+        Station("Oil the Chains", "Dungeon", MiniGameKind.OilChains, "", new Vector3(-48.6f, 0, -90), new Vector3(-50.8f, 0, -90));
 
         // ---------- Chapel ----------
         var ch = G("Chapel Props");
@@ -555,13 +756,20 @@ public static class BuildCastle
         Prim(ch, "Candle", PrimitiveType.Cylinder, new Vector3(47, 1.45f, 8.6f), new Vector3(0.15f, 0.25f, 0.15f), paper, collider: false);
         Prim(ch, "Candle", PrimitiveType.Cylinder, new Vector3(49, 1.45f, 8.6f), new Vector3(0.15f, 0.25f, 0.15f), paper, collider: false);
         Box(ch, "Stained Glass", new Vector3(48, 2.4f, 9.7f), new Vector3(3, 2, 0.1f), Mat("Glass", new Color(0.3f, 0.35f, 0.8f), 0.2f, 0.9f)).GetComponent<Collider>().enabled = false;
-        var bf = new GameObject("Bell Frame").transform; bf.SetParent(ch);
+        var bf = new GameObject("Bell Frame").transform; bf.SetParent(ch); bf.position = new Vector3(56.5f, 0, 7.5f);
+        var chapelBells = new List<Transform>();
         Box(bf, "Frame L", new Vector3(54.2f, 1.4f, 7.5f), new Vector3(0.25f, 2.8f, 0.25f), wood);
         Box(bf, "Frame R", new Vector3(58.8f, 1.4f, 7.5f), new Vector3(0.25f, 2.8f, 0.25f), wood);
         Box(bf, "Frame Beam", new Vector3(56.5f, 2.8f, 7.5f), new Vector3(4.8f, 0.25f, 0.25f), wood).GetComponent<Collider>().enabled = false;
         for (int i = 0; i < 4; i++)
-            Prim(bf, "Small Bell", PrimitiveType.Cylinder, new Vector3(55f + i, 2.3f, 7.5f), new Vector3(0.55f, 0.3f, 0.55f), bronze, collider: false);
-        Station("Ring the Chapel Bells", "Chapel", MiniGameKind.RingBells, "", new Vector3(56.5f, 0, 7.5f), new Vector3(56.5f, 0, 5.2f));
+            chapelBells.Add(Prim(bf, "Small Bell", PrimitiveType.Cylinder, new Vector3(55f + i, 2.3f, 7.5f), new Vector3(0.55f, 0.3f, 0.55f), bronze, collider: false).transform);
+        var bellsVisual = bf.gameObject.AddComponent<VisualTask>();
+        bellsVisual.kind = VisualTask.Kind.Bells; bellsVisual.parts = chapelBells.ToArray();
+        var bellAudio = bf.gameObject.AddComponent<AudioSource>();
+        bellAudio.playOnAwake = false; bellAudio.spatialBlend = 1f; bellAudio.minDistance = 4f; bellAudio.maxDistance = 35f; bellAudio.rolloffMode = AudioRolloffMode.Linear;
+        bellsVisual.audioSource = bellAudio;
+        foreach (var b in chapelBells) dynamicObjects.Add(b.gameObject);
+        Station("Ring the Chapel Bells", "Chapel", MiniGameKind.RingBells, "", new Vector3(56.5f, 0, 7.5f), new Vector3(56.5f, 0, 5.2f)).visual = bellsVisual;
 
         // ---------- Herb Garden ----------
         var hg = G("Herb Garden Props");
@@ -582,7 +790,9 @@ public static class BuildCastle
             Prim(hg, "Fruit Tree Trunk", PrimitiveType.Cylinder, p + Vector3.up, new Vector3(0.45f, 1f, 0.45f), wood);
             Prim(hg, "Fruit Tree", PrimitiveType.Sphere, p + Vector3.up * 2.6f, new Vector3(2.6f, 2.2f, 2.6f), leaf, collider: false);
         }
-        Station("Water the Herbs", "Herb Garden", MiniGameKind.Placeholder, "Tap to water each herb", new Vector3(77, 0, -8), new Vector3(79.5f, 0, -8));
+        Station("Water the Herbs", "Herb Garden", MiniGameKind.WaterHerbs, "", new Vector3(77, 0, -8), new Vector3(79.5f, 0, -8));
+        foreach (var p in new[] { new Vector3(83.5f, 0, 1), new Vector3(92.5f, 0, 1.5f), new Vector3(88, 0, 8.3f) })
+            LampPost(hg, p, 2.2f);
 
         // ---------- Stables ----------
         var st = G("Stables Props");
@@ -598,7 +808,9 @@ public static class BuildCastle
             Box(st, "Haystack", p + Vector3.up * 0.6f, new Vector3(2, 1.2f, 2.2f), hay);
         Box(st, "Water Trough", new Vector3(-29, 0.4f, -50), new Vector3(4, 0.8f, 1.2f), wood);
         Box(st, "Trough Water", new Vector3(-29, 0.81f, -50), new Vector3(3.6f, 0.02f, 0.9f), water).GetComponent<Collider>().enabled = false;
-        Station("Feed the Horses", "Stables", MiniGameKind.Placeholder, "Tap to toss hay to the horses", new Vector3(-37.5f, 0, -40), new Vector3(-35.2f, 0, -40));
+        Box(st, "Farrier Anvil Base", new Vector3(-24, 0.35f, -46), new Vector3(0.7f, 0.7f, 0.7f), darkWood);
+        Box(st, "Farrier Anvil", new Vector3(-24, 0.85f, -46), new Vector3(1.3f, 0.3f, 0.6f), iron);
+        Station("Nail the Horseshoe", "Stables", MiniGameKind.NailHorseshoe, "", new Vector3(-24, 0, -46), new Vector3(-24, 0, -48.2f));
 
         // ---------- Gatehouse ----------
         var ga = G("Gatehouse Props");
@@ -609,9 +821,15 @@ public static class BuildCastle
             Box(port, "Portcullis Rail", new Vector3(1, y, -45.6f), new Vector3(6.2f, 0.1f, 0.12f), iron).GetComponent<Collider>().enabled = false;
         Box(ga, "Guard Post", new Vector3(7, 1.2f, -36), new Vector3(2.2f, 2.4f, 2.2f), darkWood);
         Box(ga, "Guard Post Roof", new Vector3(7, 2.6f, -36), new Vector3(2.8f, 0.3f, 2.8f), red).GetComponent<Collider>().enabled = false;
-        Prim(ga, "Brazier", PrimitiveType.Cylinder, new Vector3(-5, 0.5f, -36), new Vector3(0.9f, 0.5f, 0.9f), iron);
-        Prim(ga, "Brazier Fire", PrimitiveType.Sphere, new Vector3(-5, 1.1f, -36), new Vector3(0.7f, 0.5f, 0.7f), flameMat, collider: false);
-        Station("Oil the Portcullis", "Gatehouse", MiniGameKind.Placeholder, "Tap to oil the chains", new Vector3(1, 0, -45.6f), new Vector3(1, 0, -43.4f));
+        foreach (var bp in new[] { new Vector3(-5, 0, -36), new Vector3(-5, 0, -43.5f) })
+        {
+            Prim(ga, "Brazier", PrimitiveType.Cylinder, bp + Vector3.up * 0.5f, new Vector3(0.9f, 0.5f, 0.9f), iron);
+            Fire(ga, bp + Vector3.up * 1.15f, 0.6f, 8f, 2.4f, bp + Vector3.up * 1.6f);
+        }
+        var crank = Prim(ga, "Portcullis Crank", PrimitiveType.Cylinder, new Vector3(5.6f, 1.2f, -45.1f), new Vector3(1.2f, 0.08f, 1.2f), darkWood, collider: false);
+        crank.transform.rotation = Quaternion.Euler(90, 0, 0);
+        Box(ga, "Crank Post", new Vector3(5.6f, 0.6f, -45.4f), new Vector3(0.3f, 1.2f, 0.3f), iron);
+        Station("Raise the Portcullis", "Gatehouse", MiniGameKind.RaisePortcullis, "", new Vector3(5.6f, 0, -45.1f), new Vector3(5.6f, 0, -43.1f));
 
         // ---------- Watchtower ----------
         var wt = G("Watchtower Props");
@@ -626,9 +844,15 @@ public static class BuildCastle
         }
         Box(wt, "Lookout Platform", new Vector3(-13, 3.45f, -77), new Vector3(3f, 0.15f, 3f), darkWood).GetComponent<Collider>().enabled = false;
         Prim(wt, "Banner Pole", PrimitiveType.Cylinder, new Vector3(-21.5f, 3.5f, -70.5f), new Vector3(0.2f, 3.5f, 0.2f), wood);
-        Box(wt, "Pole Banner", new Vector3(-20.7f, 5.8f, -70.5f), new Vector3(1.6f, 1.1f, 0.05f), red).GetComponent<Collider>().enabled = false;
+        var rig = new GameObject("Banner Rig").transform; rig.SetParent(wt); rig.position = new Vector3(-21.5f, 0, -70.5f);
+        var bannerCloth = Box(rig, "Banner Cloth", new Vector3(-20.7f, 1.2f, -70.5f), new Vector3(1.6f, 1.1f, 0.05f), red);
+        bannerCloth.GetComponent<Collider>().enabled = false;
+        var bannerVisual = rig.gameObject.AddComponent<VisualTask>();
+        bannerVisual.kind = VisualTask.Kind.Banner; bannerVisual.parts = new[] { bannerCloth.transform }; bannerVisual.bannerBottom = 1.2f; bannerVisual.bannerTop = 6.2f;
+        dynamicObjects.Add(bannerCloth);
         Prim(wt, "Signal Brazier", PrimitiveType.Cylinder, new Vector3(-19, 0.6f, -77.5f), new Vector3(1.2f, 0.6f, 1.2f), iron);
-        Station("Light the Signal Fire", "Watchtower", MiniGameKind.Placeholder, "Tap to strike the flint", new Vector3(-19, 0, -77.5f), new Vector3(-16.8f, 0, -77.5f));
+        Fire(wt, new Vector3(-19, 1.35f, -77.5f), 0.7f, 9f, 2.6f, new Vector3(-19, 1.9f, -77.5f));
+        Station("Raise the Banner", "Watchtower", MiniGameKind.RaiseBanner, "", new Vector3(-21.5f, 0, -70.5f), new Vector3(-19.6f, 0, -71.6f)).visual = bannerVisual;
     }
 
     static void Cart(Transform p, Vector3 pos, float yaw, Material wood, Material dark, Material load)
@@ -657,7 +881,7 @@ public static class BuildCastle
         }
     }
 
-    static void Station(string chore, string room, MiniGameKind kind, string action, Vector3 pos, Vector3 stand)
+    static TaskStation Station(string chore, string room, MiniGameKind kind, string action, Vector3 pos, Vector3 stand)
     {
         var go = new GameObject("Station " + chore);
         go.transform.position = pos;
@@ -671,6 +895,7 @@ public static class BuildCastle
         var marker = Prim(go.transform, "Chore Marker", PrimitiveType.Cylinder, stand + Vector3.up * 0.02f, new Vector3(1.4f, 0.01f, 1.4f),
             FXMat("FX_ChoreMarker", new Color(1f, 0.85f, 0.3f, 0.35f), 1, 4, 3001, additive: true), collider: false);
         marker.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        return st;
     }
 
     // ---------------- Secret passages ----------------
@@ -795,15 +1020,17 @@ public static class BuildCastle
         // Player lantern: lights the area the player can see.
         var lantern = new GameObject("Lantern").AddComponent<Light>();
         lantern.transform.SetParent(player.transform, false);
-        lantern.transform.localPosition = new Vector3(0, 3.2f, 0);
-        lantern.type = LightType.Point; lantern.range = 12f; lantern.intensity = 4f; lantern.color = new Color(1f, 0.85f, 0.65f);
+        lantern.transform.localPosition = new Vector3(0, 2.4f, 0.6f);
+        lantern.type = LightType.Point; lantern.range = 9f; lantern.intensity = 3f; lantern.color = new Color(1f, 0.85f, 0.65f);
         lantern.shadows = LightShadows.None;
+        lantern.enabled = false; // night only (LightingScenarios turns it on)
 
         // ---- Cameras ----
         var cam = Camera.main;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.01f, 0.01f, 0.02f);
         cam.farClipPlane = 400f;
+        cam.cullingMask = ~(1 << RoofLayer);
         var brain = cam.gameObject.AddComponent<CinemachineBrain>();
         brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 0.6f);
         var target = player.transform.Find("CamTarget");
@@ -830,7 +1057,7 @@ public static class BuildCastle
         var map = mapGo.AddComponent<Camera>();
         map.orthographic = true; map.orthographicSize = 100f;
         mapGo.transform.SetPositionAndRotation(new Vector3(14, 200, -8), Quaternion.Euler(90, 0, 0));
-        map.cullingMask = ~(1 << MaskLayer);
+        map.cullingMask = ~((1 << MaskLayer) | (1 << RoofLayer));
         map.clearFlags = CameraClearFlags.SolidColor; map.backgroundColor = new Color(0.05f, 0.12f, 0.18f);
         map.farClipPlane = 400f; map.depth = -10; map.enabled = false;
 
@@ -862,6 +1089,16 @@ public static class BuildCastle
         gm.moatThrowPoint = throwPt.transform; gm.moatLandingPoint = landPt.transform;
         gm.moatCamera = moatCam;
         new GameObject("GameUI").AddComponent<GameUI>();
+
+        // Lighting scenario switcher (data assigned after the Day/Night bakes).
+        var ls = new GameObject("Lighting Scenarios").AddComponent<LightingScenarios>();
+        ls.torches = Object.FindObjectsByType<TorchSconce>(FindObjectsSortMode.None);
+        ls.dayOnly = new[] { GameObject.Find("Sun Shafts") };
+        ls.nightOnly = new GameObject[0];
+        ls.playerLantern = lantern;
+        ls.poolCullingMask = 1 << CharLayer; // realtime pool only adds light to characters; walls already have it baked
+        ls.day = AssetDatabase.LoadAssetAtPath<LightingScenarioData>(ScenarioPath(TimeOfDay.Day));
+        ls.night = AssetDatabase.LoadAssetAtPath<LightingScenarioData>(ScenarioPath(TimeOfDay.Night));
     }
 
     static GameObject MakeCharacter(string goName, string displayName, Color color, Vector3 pos, bool isPlayer)
@@ -892,6 +1129,12 @@ public static class BuildCastle
         ch.displayName = displayName; ch.color = color; ch.isPlayer = isPlayer;
         ch.tintRenderers = new Renderer[] { body.GetComponent<Renderer>() };
         ch.nameLabel = tm;
+
+        var blob = Prim(root.transform, "Blob Shadow", PrimitiveType.Quad, pos + Vector3.up * 0.03f, new Vector3(1.2f, 1.2f, 1f),
+            FXMat("FX_BlobShadow", new Color(0f, 0f, 0f, 0.45f), 1, 4, 2999), collider: false);
+        blob.transform.rotation = Quaternion.Euler(90, 0, 0);
+        blob.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = CharLayer;
 
         if (isPlayer)
         {
@@ -954,6 +1197,147 @@ public static class BuildCastle
         return m;
     }
 
-    static void InitFlame() => flameMat = FXMat("FX_Flame", new Color(1f, 0.55f, 0.15f, 1f), 0, 4, 3001, additive: true);
+    static void InitFlame()
+    {
+        flameMat = FXMat("FX_Flame", new Color(1f, 0.55f, 0.15f, 1f), 0, 4, 3001, additive: true);
+        flameMat.SetFloat("_Flicker", 1f);
+        fireParticleMat = FXMat("FX_FireParticle", Color.white, 1, 4, 3002, additive: true);
+    }
+
+    // =====================================================================
+    // Baked lighting scenarios
+    // =====================================================================
+
+    static void OpenCastle()
+    {
+        if (SceneManager.GetActiveScene().path != ScenePath)
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+    }
+
+    static void Save()
+    {
+        var sc = SceneManager.GetActiveScene();
+        EditorSceneManager.MarkSceneDirty(sc);
+        EditorSceneManager.SaveScene(sc);
+        AssetDatabase.SaveAssets();
+    }
+
+    static string ScenarioPath(TimeOfDay tod) => $"Assets/Lighting/{tod}.asset";
+
+    static void SetupLightingSettings()
+    {
+        Directory.CreateDirectory("Assets/Lighting");
+        const string path = "Assets/Lighting/CastleLighting.lighting";
+        var ls = AssetDatabase.LoadAssetAtPath<LightingSettings>(path);
+        if (!ls) { ls = new LightingSettings { name = "CastleLighting" }; AssetDatabase.CreateAsset(ls, path); }
+        ls.bakedGI = true;
+        ls.realtimeGI = false;
+        ls.lightmapper = LightingSettings.Lightmapper.ProgressiveGPU;
+        ls.lightmapResolution = 3f;
+        ls.lightmapPadding = 2;
+        ls.lightmapMaxSize = 1024;
+        ls.directionalityMode = LightmapsMode.NonDirectional;
+        ls.lightmapCompression = LightmapCompression.NormalQuality;
+        ls.ao = false;
+        ls.directSampleCount = 16;
+        ls.indirectSampleCount = 64;
+        ls.environmentSampleCount = 64;
+        ls.maxBounces = 2;
+        ls.filteringMode = LightingSettings.FilterMode.Auto;
+        EditorUtility.SetDirty(ls);
+        Lightmapping.lightingSettings = ls;
+    }
+
+    /// <summary>Turns on the lights that belong to a scenario before baking it.</summary>
+    static void PrepareScenario(TimeOfDay tod)
+    {
+        bool night = tod == TimeOfDay.Night;
+        GameObject.Find("Sun").GetComponent<Light>().enabled = !night;
+        GameObject.Find("Moon").GetComponent<Light>().enabled = night;
+        foreach (var t in Object.FindObjectsByType<TorchSconce>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (t.bakedLight) t.bakedLight.enabled = night;
+            if (t.flame) t.flame.SetActive(night);
+        }
+        var shafts = GameObject.Find("Castle").transform.Find("Sun Shafts");
+        if (shafts) shafts.gameObject.SetActive(!night);
+        SetAmbient(tod);
+    }
+
+    static string PathOf(Transform t) => t.parent ? PathOf(t.parent) + "/" + t.GetSiblingIndex() + t.name : t.name;
+
+    static Renderer[] LightmappedRenderers() =>
+        Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            .Where(r => r.lightmapIndex >= 0 && r.lightmapIndex < 65534)
+            .OrderBy(r => PathOf(r.transform), System.StringComparer.Ordinal)
+            .Cast<Renderer>().ToArray();
+
+    public static async System.Threading.Tasks.Task<string> Bake(string which)
+    {
+        var tod = which == "Night" ? TimeOfDay.Night : TimeOfDay.Day;
+        OpenCastle();
+        SetupLightingSettings();
+        PrepareScenario(tod);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        if (!Lightmapping.BakeAsync()) return "BakeAsync refused to start";
+        while (Lightmapping.isRunning && sw.Elapsed.TotalMinutes < 30)
+            await System.Threading.Tasks.Task.Delay(1000);
+        if (Lightmapping.isRunning) return "bake still running after 30 min";
+
+        // Copy the baked lightmaps out of the scene's lighting folder so the next bake doesn't overwrite them.
+        string dir = $"Assets/Lighting/{tod}";
+        if (AssetDatabase.IsValidFolder(dir)) AssetDatabase.DeleteAsset(dir);
+        AssetDatabase.CreateFolder("Assets/Lighting", tod.ToString());
+        var maps = LightmapSettings.lightmaps;
+        var copies = new Texture2D[maps.Length];
+        for (int i = 0; i < maps.Length; i++)
+        {
+            var src = AssetDatabase.GetAssetPath(maps[i].lightmapColor);
+            var dst = $"{dir}/Lightmap-{i}{Path.GetExtension(src)}";
+            AssetDatabase.CopyAsset(src, dst);
+            copies[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(dst);
+        }
+
+        var data = ScriptableObject.CreateInstance<LightingScenarioData>();
+        data.timeOfDay = tod;
+        data.lightmapColor = copies;
+        var probes = LightmapSettings.lightProbes;
+        var sh = probes != null ? probes.bakedProbes : new SphericalHarmonicsL2[0];
+        data.probeCoefficients = new float[sh.Length * 27];
+        for (int p = 0; p < sh.Length; p++) System.Array.Copy(LightingScenarios.ToFloats(sh[p]), 0, data.probeCoefficients, p * 27, 27);
+        data.ambientProbe = LightingScenarios.ToFloats(RenderSettings.ambientProbe);
+        var rends = LightmappedRenderers();
+        data.lightmapIndices = rends.Select(r => r.lightmapIndex).ToArray();
+        data.lightmapScaleOffsets = rends.Select(r => r.lightmapScaleOffset).ToArray();
+        data.cameraBackground = tod == TimeOfDay.Day ? new Color(0.35f, 0.5f, 0.65f) : new Color(0.01f, 0.01f, 0.03f);
+        AssetDatabase.DeleteAsset(ScenarioPath(tod));
+        AssetDatabase.CreateAsset(data, ScenarioPath(tod));
+        AssetDatabase.SaveAssets();
+        Save();
+        return $"{tod} baked in {sw.Elapsed.TotalSeconds:F0}s: {maps.Length} lightmap(s) {(maps.Length > 0 && maps[0].lightmapColor ? maps[0].lightmapColor.width + "px" : "")}, {sh.Length} probes, {rends.Length} lightmapped renderers";
+    }
+
+    /// <summary>After both bakes: hook the data into the scene switcher and check both bakes packed identically.</summary>
+    public static string FinishLighting()
+    {
+        OpenCastle();
+        var day = AssetDatabase.LoadAssetAtPath<LightingScenarioData>(ScenarioPath(TimeOfDay.Day));
+        var night = AssetDatabase.LoadAssetAtPath<LightingScenarioData>(ScenarioPath(TimeOfDay.Night));
+        var ls = Object.FindAnyObjectByType<LightingScenarios>();
+        ls.day = day; ls.night = night;
+        ls.renderers = LightmappedRenderers();
+        ls.bakeOnlyLights = Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Where(l => l.lightmapBakeType == LightmapBakeType.Baked).ToArray();
+        bool same = day.lightmapIndices.Length == night.lightmapIndices.Length && day.lightmapColor.Length == night.lightmapColor.Length;
+        for (int i = 0; same && i < day.lightmapIndices.Length; i++)
+            same = day.lightmapIndices[i] == night.lightmapIndices[i] && (day.lightmapScaleOffsets[i] - night.lightmapScaleOffsets[i]).sqrMagnitude < 1e-8f;
+        ls.identicalPacking = same;
+        // Leave the editor scene showing Day.
+        PrepareScenario(TimeOfDay.Day);
+        ls.Apply(TimeOfDay.Day, null);
+        EditorUtility.SetDirty(ls);
+        Save();
+        return $"scenarios wired: renderers={ls.renderers.Length} identicalPacking={same} dayMaps={day.lightmapColor.Length} nightMaps={night.lightmapColor.Length}";
+    }
 
 }

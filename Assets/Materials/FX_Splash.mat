@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _DstBlend: 10
+    - _Flicker: 0
     - _Mode: 1
     - _ZTest: 4
     m_Colors:

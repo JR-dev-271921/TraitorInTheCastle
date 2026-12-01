@@ -4,8 +4,11 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Simple bot: walks between rooms doing chores. If it is the Traitor it fakes chores, knocks
-/// out anyone it catches alone, then slips away through a secret passage when one is close.
+/// Bot knight. Loyal bots walk between rooms doing chores, watch who is around (within the
+/// day/night sight range and line of sight), remember who they saw near a body, who was dripping
+/// wet from the secret water passage, and who they watched do a VISIBLE task (trusted). The Traitor
+/// fakes chores, only strikes when it can see a victim with no one else watching, then escapes
+/// through a secret passage.
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public class BotBrain : MonoBehaviour
@@ -14,18 +17,25 @@ public class BotBrain : MonoBehaviour
 
     public float walkSpeed = 3.6f;
     public float huntSpeed = 4.8f;
-    public float witnessRadius = 10f;
     public float huntStartRadius = 16f;
     public float knockOutRange = 1.7f;
     public float escapeSearchRadius = 45f;
+    [Range(0, 1)] public float mistakeChance = 0.12f;
 
     /// <summary>How suspicious this bot is of each other character.</summary>
     public readonly Dictionary<Character, float> suspicion = new Dictionary<Character, float>();
+    /// <summary>Characters this bot watched complete a visible task: proven loyal.</summary>
+    public readonly HashSet<Character> trusted = new HashSet<Character>();
+
+    struct Sighting { public Vector3 pos; public float time; }
+    readonly Dictionary<Character, List<Sighting>> seen = new Dictionary<Character, List<Sighting>>();
+    readonly Dictionary<Character, float> wetNoticedAt = new Dictionary<Character, float>();
+    readonly HashSet<Character> bodiesAnalysed = new HashSet<Character>();
 
     Character me;
     NavMeshAgent agent;
     State state;
-    float timer, thinkTimer;
+    float timer, taskDuration, thinkTimer, observeTimer;
     TaskStation targetStation;
     Character prey;
     SecretPassage escapeVia;
@@ -66,6 +76,8 @@ public class BotBrain : MonoBehaviour
 
         if (gm != null)
         {
+            observeTimer -= Time.deltaTime;
+            if (observeTimer <= 0f) { observeTimer = 0.5f; Observe(gm); }
             if (me.isTraitor) { killCooldown -= Time.deltaTime; if (think) TraitorThink(gm); }
             else if (think && LookForBodies(gm)) return;
         }
@@ -80,15 +92,26 @@ public class BotBrain : MonoBehaviour
                 if (Arrived())
                 {
                     state = State.DoingTask;
-                    timer = Random.Range(5f, 8f);
+                    taskDuration = timer = Random.Range(5f, 8f);
                     if (targetStation) FaceTowards(targetStation.transform.position);
                 }
                 break;
             case State.DoingTask:
                 timer -= Time.deltaTime;
+                bool visual = targetStation && targetStation.IsVisual && !me.isTraitor;
+                if (visual)
+                {
+                    me.SetWorking(true);
+                    targetStation.visual.SetProgress(1f - timer / taskDuration);
+                }
                 if (timer <= 0f)
                 {
-                    if (!me.isTraitor && gm != null && targetStation) gm.CompleteTask(me, targetStation);
+                    me.SetWorking(false);
+                    if (!me.isTraitor && gm != null && targetStation)
+                    {
+                        gm.CompleteTask(me, targetStation);
+                        if (visual) gm.OnVisibleTaskDone(me, targetStation);
+                    }
                     else if (me.isTraitor && targetStation) me.tasks.Remove(targetStation); // faked
                     targetStation = null;
                     state = State.Idle; timer = Random.Range(0.5f, 2f);
@@ -125,7 +148,7 @@ public class BotBrain : MonoBehaviour
         var gm = GameManager.I;
         agent.speed = walkSpeed;
         prey = null;
-        // Do a chore most of the time; otherwise stroll to a random room.
+        me.SetWorking(false);
         if (gm != null && me.tasks.Count > 0 && Random.value < 0.75f)
         {
             targetStation = me.tasks[Random.Range(0, me.tasks.Count)];
@@ -150,14 +173,54 @@ public class BotBrain : MonoBehaviour
         else { state = State.Idle; timer = 1f; }
     }
 
-    // ---------------- Crew ----------------
+    // ---------------- Perception & memory ----------------
+
+    public bool CanSee(GameManager gm, Character c) =>
+        c && c.IsAlive && !c.InTransit &&
+        Vector3.Distance(c.transform.position, transform.position) <= gm.SightRange &&
+        gm.HasLineOfSight(transform.position, c.transform.position);
+
+    void Observe(GameManager gm)
+    {
+        foreach (var c in gm.characters)
+        {
+            if (c == me || !CanSee(gm, c)) continue;
+            if (!seen.TryGetValue(c, out var list)) seen[c] = list = new List<Sighting>();
+            list.Add(new Sighting { pos = c.transform.position, time = Time.time });
+            if (list.Count > 120) list.RemoveAt(0);
+            // Dripping wet = just came out of the pond or the well.
+            if (!me.isTraitor && c.IsWet && (!wetNoticedAt.TryGetValue(c, out var t) || Time.time - t > 12f))
+            {
+                wetNoticedAt[c] = Time.time;
+                AddSuspicion(c, 2.5f);
+                Debug.Log($"[Bot] {me.displayName} saw {c.displayName} dripping wet");
+            }
+        }
+    }
+
+    /// <summary>Before a vote: who did I see near each body around the time it happened?</summary>
+    public void Deduce(GameManager gm)
+    {
+        if (me.isTraitor) return;
+        foreach (var body in gm.characters)
+        {
+            if (body.KnockedOutAt < 0f || body.Ejected || bodiesAnalysed.Contains(body)) continue;
+            bodiesAnalysed.Add(body);
+            foreach (var kv in seen)
+            {
+                if (kv.Key == body) continue;
+                bool near = kv.Value.Any(s => Mathf.Abs(s.time - body.KnockedOutAt) < 20f && Vector3.Distance(s.pos, body.KnockedOutPos) < 8f);
+                if (near) { AddSuspicion(kv.Key, 2.5f); Debug.Log($"[Bot] {me.displayName} remembers {kv.Key.displayName} near {body.displayName}"); }
+            }
+        }
+    }
 
     bool LookForBodies(GameManager gm)
     {
         foreach (var c in gm.characters)
         {
             if (c.IsAlive || c.Ejected || c.BodyCleared) continue;
-            if (Vector3.Distance(c.transform.position, transform.position) > 7f) continue;
+            if (Vector3.Distance(c.transform.position, transform.position) > gm.SightRange) continue;
             if (!gm.HasLineOfSight(transform.position, c.transform.position)) continue;
             gm.ReportBody(me, c);
             return true;
@@ -170,6 +233,13 @@ public class BotBrain : MonoBehaviour
         if (c == null || c == me) return;
         suspicion.TryGetValue(c, out var s);
         suspicion[c] = s + amount;
+    }
+
+    public void Trust(Character c)
+    {
+        if (c == null || c == me || me.isTraitor) return;
+        if (trusted.Add(c)) Debug.Log($"[Bot] {me.displayName} now trusts {c.displayName} (saw a visible task)");
+        suspicion[c] = -5f;
     }
 
     // ---------------- Traitor ----------------
@@ -185,7 +255,8 @@ public class BotBrain : MonoBehaviour
                 return;
             }
             float d = Vector3.Distance(transform.position, prey.transform.position);
-            if (d <= knockOutRange)
+            // Strike only when the victim is in reach AND actually visible (not through a wall).
+            if (d <= knockOutRange && gm.HasLineOfSight(transform.position, prey.transform.position))
             {
                 var victim = prey;
                 killCooldown = gm.killCooldown;
@@ -199,12 +270,12 @@ public class BotBrain : MonoBehaviour
         }
 
         if (killCooldown > 0f) return;
-        Character best = null; float bestD = huntStartRadius;
+        Character best = null; float bestD = Mathf.Min(huntStartRadius, gm.SightRange * 1.6f);
         foreach (var c in gm.characters)
         {
             if (c == me || !c.IsAlive || c.isTraitor || c.InTransit) continue;
             float d = Vector3.Distance(transform.position, c.transform.position);
-            if (d < bestD && IsAlone(gm, c)) { best = c; bestD = d; }
+            if (d < bestD && gm.HasLineOfSight(transform.position, c.transform.position) && IsAlone(gm, c)) { best = c; bestD = d; }
         }
         if (best != null)
         {
@@ -239,14 +310,19 @@ public class BotBrain : MonoBehaviour
         else WanderToRandomRoom();
     }
 
-    /// <summary>True when nobody but the Traitor is near the target (and nobody is near the Traitor).</summary>
+    /// <summary>
+    /// True when nobody but the Traitor could witness: no other living character who can see the
+    /// victim or the Traitor (within sight range with clear line of sight).
+    /// </summary>
     bool IsAlone(GameManager gm, Character target)
     {
+        float r = gm.SightRange;
         foreach (var c in gm.characters)
         {
-            if (c == me || c == target || !c.IsAlive) continue;
-            if (Vector3.Distance(c.transform.position, target.transform.position) < witnessRadius) return false;
-            if (Vector3.Distance(c.transform.position, transform.position) < witnessRadius) return false;
+            if (c == me || c == target || !c.IsAlive || c.InTransit) continue;
+            var p = c.transform.position;
+            if (Vector3.Distance(p, target.transform.position) < r && gm.HasLineOfSight(p, target.transform.position)) return false;
+            if (Vector3.Distance(p, transform.position) < r && gm.HasLineOfSight(p, transform.position)) return false;
         }
         return true;
     }
@@ -265,22 +341,29 @@ public class BotBrain : MonoBehaviour
             return Random.value < 0.35f || crew.Count == 0 ? null : crew[Random.Range(0, crew.Count)];
         }
 
+        // Bots are not perfect.
+        if (Random.value < mistakeChance)
+            return Random.value < 0.5f ? null : others[Random.Range(0, others.Count)];
+
+        var candidates = others.Where(c => !trusted.Contains(c)).ToList();
         Character best = null; float bestS = 0f;
-        foreach (var c in others)
+        foreach (var c in candidates)
             if (suspicion.TryGetValue(c, out var s) && s > bestS) { best = c; bestS = s; }
-        if (best != null && bestS >= 1f && Random.value < 0.8f) return best;
-        if (playerVote != null && playerVote != me && Random.value < 0.45f) return playerVote;
-        if (Random.value < 0.6f) return null;
-        return others[Random.Range(0, others.Count)];
+        if (best != null && bestS >= 1.5f && Random.value < 0.85f) return best;
+        if (playerVote != null && playerVote != me && !trusted.Contains(playerVote) && Random.value < 0.4f) return playerVote;
+        if (Random.value < 0.6f || candidates.Count == 0) return null;
+        return candidates[Random.Range(0, candidates.Count)];
     }
 
     public void OnMeetingEnded()
     {
         if (!me.IsAlive || !agent.enabled) return;
         if (me.isTraitor) killCooldown = GameManager.I.killCooldown;
+        me.SetWorking(false);
         agent.isStopped = false;
         state = State.Idle;
         escapeVia = null;
+        targetStation = null;
         timer = Random.Range(0.2f, 1.5f);
     }
 }

@@ -6,7 +6,10 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
-public enum GameState { Playing, Meeting, Ended }
+public enum GameState { Lobby, Playing, Meeting, Ended }
+
+/// <summary>Lobby choice for the match lighting.</summary>
+public enum TimeOfDayChoice { Day, Night, Random }
 
 /// <summary>What the USE button would do right now.</summary>
 public enum UseKind { None, Task, Passage, Body }
@@ -31,6 +34,11 @@ public class GameManager : MonoBehaviour
     public float interactRange = 2.8f;
     public LayerMask wallMask;
 
+    [Header("Day / Night")]
+    public float daySight = 9f;
+    public float nightSight = 6f;
+    public const string TimeOfDayPref = "TITC.TimeOfDay";
+
     [Header("Scene refs")]
     public Transform greatBell;
     public Transform meetingCenter;
@@ -44,7 +52,10 @@ public class GameManager : MonoBehaviour
     [HideInInspector] public List<Room> rooms = new List<Room>();
     [HideInInspector] public List<SecretPassage> passages = new List<SecretPassage>();
 
-    public GameState State { get; private set; } = GameState.Playing;
+    public GameState State { get; private set; } = GameState.Lobby;
+    public TimeOfDay TimeOfDay { get; private set; } = TimeOfDay.Day;
+    /// <summary>How far anyone (player vision and bot eyesight) can see: ~9 m by day, ~6 m by night.</summary>
+    public float SightRange => TimeOfDay == TimeOfDay.Night ? nightSight : daySight;
     public Character Player { get; private set; }
     public Character Traitor { get; private set; }
     public bool PlayerIsTraitor => Player != null && Player.isTraitor;
@@ -65,6 +76,8 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         I = this;
+        Application.targetFrameRate = 60;
+        QualitySettings.vSyncCount = 0;
         characters = FindObjectsByType<Character>(FindObjectsSortMode.None)
             .OrderBy(c => c.isPlayer ? 0 : 1).ThenBy(c => c.displayName).ToList();
         stations = FindObjectsByType<TaskStation>(FindObjectsSortMode.None).OrderBy(s => s.roomName).ToList();
@@ -84,10 +97,11 @@ public class GameManager : MonoBehaviour
             Traitor.isTraitor = true;
         }
 
-        // Three random chores each. The Traitor's are fake (they do not count).
+        // Three random chores each. The Traitor's are fake (they do not count) and never visible ones.
         foreach (var c in characters)
         {
-            c.tasks = stations.OrderBy(_ => Random.value).Take(choresPerPlayer).ToList();
+            var pool = c.isTraitor ? stations.Where(st => !st.IsVisual) : stations;
+            c.tasks = pool.OrderBy(_ => Random.value).Take(choresPerPlayer).ToList();
             if (!c.isTraitor) TotalTasks += c.tasks.Count;
         }
         PlayerKillCooldown = firstKillCooldown;
@@ -95,6 +109,30 @@ public class GameManager : MonoBehaviour
     }
 
     void OnDestroy() { if (I == this) I = null; }
+
+    public static TimeOfDayChoice SavedChoice
+    {
+        get => (TimeOfDayChoice)PlayerPrefs.GetInt(TimeOfDayPref, (int)TimeOfDayChoice.Random);
+        set { PlayerPrefs.SetInt(TimeOfDayPref, (int)value); PlayerPrefs.Save(); }
+    }
+
+    /// <summary>Called from the lobby: picks Day/Night, applies the baked lighting scenario and starts the round.</summary>
+    public void StartMatch(TimeOfDayChoice choice)
+    {
+        if (State != GameState.Lobby) return;
+        SavedChoice = choice;
+        TimeOfDay = choice == TimeOfDayChoice.Day ? TimeOfDay.Day
+                  : choice == TimeOfDayChoice.Night ? TimeOfDay.Night
+                  : (Random.value < 0.5f ? TimeOfDay.Day : TimeOfDay.Night);
+        LightingScenarios.I?.Apply(TimeOfDay, Player ? Player.transform : null);
+        if (VisionMask.I)
+        {
+            VisionMask.I.clearRadius = SightRange - 1.5f;
+            VisionMask.I.darkRadius = SightRange + 1.5f;
+        }
+        State = GameState.Playing;
+        Debug.Log($"[Game] Match started at {TimeOfDay} (sight {SightRange} m)");
+    }
 
     void Update()
     {
@@ -222,6 +260,30 @@ public class GameManager : MonoBehaviour
 
     // ---------------- Chores ----------------
 
+    /// <summary>The player's live progress on a chore (drives VISIBLE tasks in the world).</summary>
+    public void PlayerTaskProgress(TaskStation s, float p)
+    {
+        if (Player == null || Player.isTraitor || !s.IsVisual) return;
+        Player.SetWorking(p < 1f);
+        s.visual.SetProgress(p);
+        if (p >= 1f) OnVisibleTaskDone(Player, s);
+    }
+
+    /// <summary>Someone finished a visible task: everyone who watched it now knows they are loyal.</summary>
+    public void OnVisibleTaskDone(Character doer, TaskStation s)
+    {
+        foreach (var c in characters)
+        {
+            if (c == doer || !c.IsAlive) continue;
+            bool sees = Vector3.Distance(c.transform.position, doer.transform.position) <= SightRange + 2f &&
+                        HasLineOfSight(c.transform.position, doer.transform.position);
+            if (!sees) continue;
+            if (c.TryGetComponent<BotBrain>(out var bot)) bot.Trust(doer);
+            else if (c.isPlayer) GameUI.I?.Toast($"You watched {doer.displayName} {(s.visual.kind == VisualTask.Kind.Banner ? "raise the banner" : "ring the bells")}. Only the loyal can!", 4f);
+        }
+        Debug.Log($"[Visible] {doer.displayName} completed {s.choreName}");
+    }
+
     public void CompleteTask(Character c, TaskStation s)
     {
         if (State == GameState.Ended || c == null || !c.tasks.Remove(s)) return;
@@ -257,7 +319,7 @@ public class GameManager : MonoBehaviour
         {
             if (!c.IsAlive || c == killer || !c.TryGetComponent<BotBrain>(out var bot)) continue;
             float d = Vector3.Distance(c.transform.position, killer.transform.position);
-            if (d < 10f && HasLineOfSight(c.transform.position, killer.transform.position)) bot.AddSuspicion(killer, 4f); // saw it
+            if (d < SightRange && HasLineOfSight(c.transform.position, killer.transform.position)) bot.AddSuspicion(killer, 4f); // saw it
             else if (d < scuffleHearingRadius) bot.AddSuspicion(killer, 1.5f);                                           // heard it
         }
 
@@ -303,6 +365,7 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing) return;
         State = GameState.Meeting;
         GameUI.I?.CloseMinigame();
+        foreach (var c in characters) { c.SetWorking(false); if (c.IsAlive && c.TryGetComponent<BotBrain>(out var b)) b.Deduce(this); }
 
         // Clear away bodies and gather everyone round the Great Hall.
         foreach (var c in characters) if (!c.IsAlive && !c.Ejected) { c.BodyCleared = true; c.gameObject.SetActive(false); }

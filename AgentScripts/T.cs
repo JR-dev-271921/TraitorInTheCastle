@@ -108,3 +108,110 @@ public static class T2
         return $"{kind}: finished={g == null || g.Finished} windowClosed={ui.ActiveMiniGame == null} chores {before}->{gm.DoneTasks}/{gm.TotalTasks} left=[{string.Join(", ", gm.Player.tasks.Select(t => t.choreName))}] toast='{ui.LastToast}'";
     }
 }
+
+public static class T3
+{
+    static System.Threading.Tasks.Task D(int ms) => System.Threading.Tasks.Task.Delay(ms);
+
+    /// <summary>Teleport to a chore (giving it to the player if needed) and press USE.</summary>
+    public static string Open(string chore)
+    {
+        T.GiveChore(chore);
+        T.ToStation(chore);
+        var gm = GameManager.I;
+        // Let one frame pass is not needed: USE is resolved from positions directly.
+        gm.PlayerUse();
+        var g = GameUI.I.ActiveMiniGame;
+        return g ? $"opened {g.GetType().Name}" : $"nothing opened (use={gm.CurrentUse(out var t)}:{(t ? t.name : "-")})";
+    }
+
+    /// <summary>Play the open mini-game to completion through its pointer / tap API.</summary>
+    public static async System.Threading.Tasks.Task<string> Play()
+    {
+        var gm = GameManager.I; var ui = GameUI.I;
+        var g = ui.ActiveMiniGame;
+        if (!g) return "no minigame open";
+        string kind = g.GetType().Name; int before = gm.DoneTasks; float t0 = Time.realtimeSinceStartup;
+        switch (g)
+        {
+            case ChandelierGame c:
+                c.SimDown(c.TorchPos + new Vector2(0, 20));
+                foreach (var tip in c.candleTips.ToArray()) { c.SimMove(tip); await D(60); }
+                c.SimUp(Vector2.zero); break;
+            case CopyScrollGame s:
+                for (int l = 0; l < 3 && !s.Finished; l++)
+                {
+                    var cps = s.Checkpoints.ToArray();
+                    s.SimDown(cps[0]);
+                    foreach (var cp in cps) s.SimMove(cp);
+                    s.SimUp(cps[cps.Length - 1]);
+                    await D(100);
+                }
+                break;
+            case CountCoinsGame cc:
+            {
+                var coins = cc.coins; int n = coins.Count; int pick = -1;
+                for (int m = 1; m < (1 << n) && pick < 0; m++)
+                { int sum = 0; for (int i = 0; i < n; i++) if ((m & (1 << i)) != 0) sum += coins[i].value; if (sum == cc.Target) pick = m; }
+                for (int i = 0; i < n; i++) if ((pick & (1 << i)) != 0) { cc.SimDown(coins[i].pos); cc.SimUp(coins[i].pos); await D(80); }
+                break;
+            }
+            case PumpBellowsGame pb:
+                for (int i = 0; i < 300 && !pb.Finished; i++) { if (pb.Heat < 0.64f) pb.SimDown(Vector2.zero); await D(70); }
+                break;
+            case OilChainsGame oc:
+                oc.SimDown(oc.Links[0]);
+                foreach (var l in oc.Links.ToArray()) { oc.SimMove(l); await D(15); }
+                oc.SimUp(Vector2.zero); break;
+            case WaterHerbsGame wh:
+                for (int i = 0; i < 3; i++)
+                {
+                    wh.SimDown(new Vector2(WaterHerbsGame.PlantX[i], 0));
+                    for (int k = 0; k < 200 && wh.water[i] < 0.85f; k++) await D(20);
+                    wh.SimUp(new Vector2(WaterHerbsGame.PlantX[i], 0));
+                    await D(100);
+                }
+                break;
+            case NailHorseshoeGame nh:
+                for (int i = 0; i < 1500 && !nh.Finished; i++) { if (Mathf.Abs(nh.MarkerX) < NailHorseshoeGame.ZoneHalf * 0.6f) nh.SimDown(Vector2.zero); await D(10); }
+                break;
+            case RaisePortcullisGame rp:
+                rp.SimDown(RaisePortcullisGame.Crank + new Vector2(100, 0));
+                for (int d = 0; d <= 360 * 3 && !rp.Finished; d += 15)
+                { rp.SimMove(RaisePortcullisGame.Crank + new Vector2(Mathf.Cos(d * Mathf.Deg2Rad), Mathf.Sin(d * Mathf.Deg2Rad)) * 100f); if (d % 90 == 0) await D(16); }
+                rp.SimUp(Vector2.zero); break;
+            case RaiseBannerGame rb:
+                for (int i = 0; i < RaiseBannerGame.SwipesNeeded; i++) { rb.SimDown(new Vector2(-150, -180)); rb.SimMove(new Vector2(-150, 0)); rb.SimUp(new Vector2(-150, 60)); await D(250); }
+                break;
+            case DrawWaterGame dw:
+                dw.SimDown(DrawWaterGame.Crank + new Vector2(90, 0));
+                for (int d = 0; d <= 360 * 2 + 60; d += 15) dw.SimMove(DrawWaterGame.Crank + new Vector2(Mathf.Cos(d * Mathf.Deg2Rad), Mathf.Sin(d * Mathf.Deg2Rad)) * 90f);
+                dw.SimUp(Vector2.zero);
+                await D(100);
+                var bp = dw.BucketPos;
+                dw.SimDown(bp);
+                for (int k = 1; k <= 10; k++) dw.SimMove(Vector2.Lerp(bp, DrawWaterGame.Trough, k / 10f));
+                dw.SimUp(DrawWaterGame.Trough); break;
+            case SharpenSwordGame sw: for (int i = 0; i < 40; i++) sw.SwipeAt(new Vector2(i % 2 == 0 ? -280 : 280, 0)); break;
+            case StirStewGame st: for (int d = 0; d <= 1150; d += 10) st.StirAt(new Vector2(Mathf.Cos(d * Mathf.Deg2Rad), Mathf.Sin(d * Mathf.Deg2Rad)) * 150f); break;
+            case RingBellsGame b:
+                for (int round = 0; round < 2; round++)
+                {
+                    for (int k = 0; k < 100 && !b.Accepting; k++) await D(100);
+                    foreach (var n in b.CurrentSequence) b.Press(n);
+                    await D(300);
+                }
+                break;
+        }
+        for (int k = 0; k < 30 && ui.ActiveMiniGame != null; k++) await D(100);
+        return $"{kind}: finished={g == null || g.Finished} in {Time.realtimeSinceStartup - t0:F1}s, window closed={ui.ActiveMiniGame == null}, chores {before}->{gm.DoneTasks}/{gm.TotalTasks}";
+    }
+
+    public static string Start(string mode)
+    {
+        T.Click(mode.ToUpperInvariant() + " Button");
+        T.Click("START Button");
+        var gm = GameManager.I;
+        return $"state={gm.State} time={gm.TimeOfDay} sight={gm.SightRange} lightmaps={LightmapSettings.lightmaps.Length} realtimeLights={LightingScenarios.I?.ActiveRealtimeLights}";
+    }
+}

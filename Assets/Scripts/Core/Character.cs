@@ -21,6 +21,39 @@ public class Character : MonoBehaviour
     public bool BodyCleared { get; set; }
     /// <summary>Inside a secret passage: hidden and untouchable.</summary>
     public bool InTransit { get; set; }
+    /// <summary>When and where this character was knocked out (for bot deduction).</summary>
+    public float KnockedOutAt { get; private set; } = -1f;
+    public Vector3 KnockedOutPos { get; private set; }
+    /// <summary>Still dripping from the pond/well passage.</summary>
+    public bool IsWet => TryGetComponent<WetEffect>(out var w) && w.IsWet;
+
+    // Working animation (visible tasks): the body bobs as if hauling a rope.
+    bool working;
+    Transform[] bobParts;
+    Vector3[] bobBase;
+    public bool Working => working;
+
+    public void SetWorking(bool on)
+    {
+        if (working == on) return;
+        working = on;
+        if (bobParts == null)
+        {
+            var list = new System.Collections.Generic.List<Transform>();
+            foreach (Transform t in transform) if (t.name is "Body" or "Helmet" or "Visor" or "Plume") list.Add(t);
+            bobParts = list.ToArray();
+            bobBase = new Vector3[bobParts.Length];
+            for (int i = 0; i < bobParts.Length; i++) bobBase[i] = bobParts[i].localPosition;
+        }
+        if (!on) for (int i = 0; i < bobParts.Length; i++) bobParts[i].localPosition = bobBase[i];
+    }
+
+    void Update()
+    {
+        if (!working || bobParts == null) return;
+        float y = Mathf.Abs(Mathf.Sin(Time.time * 7f)) * 0.25f;
+        for (int i = 0; i < bobParts.Length; i++) bobParts[i].localPosition = bobBase[i] + Vector3.up * y;
+    }
 
     void Awake()
     {
@@ -38,7 +71,10 @@ public class Character : MonoBehaviour
     public void KnockOut()
     {
         if (!IsAlive) return;
+        SetWorking(false);
         IsAlive = false;
+        KnockedOutAt = Time.time;
+        KnockedOutPos = transform.position;
         var agent = GetComponent<NavMeshAgent>();
         if (agent) agent.enabled = false;
         var cc = GetComponent<CharacterController>();
