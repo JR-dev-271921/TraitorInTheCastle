@@ -16,7 +16,7 @@ public class KnightAnimator : MonoBehaviour
     static readonly string[] Deaths = { DeathBack, DeathSpin, DeathFlop };
     static readonly float[] DeathLength = { 28 / 24f, 36 / 24f, 30 / 24f };
     /// <summary>Length of the Attack clip; the blow lands about 0.42 s in.</summary>
-    public const float AttackLength = 20 / 24f, AttackHit = 0.42f;
+    public const float AttackLength = 26 / 24f, AttackHit = 10 / 24f, AttackPull = 20 / 24f;
 
     public Animator animator;
     public GameObject stars;
@@ -33,6 +33,7 @@ public class KnightAnimator : MonoBehaviour
     float overrideUntil;
     int deathVariant = -1;
     float deathEnd;
+    float dieAt = -1f;
 
     public string Current => current;
     public bool IsDead => deathVariant >= 0;
@@ -63,9 +64,13 @@ public class KnightAnimator : MonoBehaviour
     public void ClearOverride() => overrideState = null;
 
     /// <summary>Knocked out: one of the death animations (random if variant &lt; 0), then lying with stars.</summary>
+    /// <summary>Stabbed: tremble with the blade in, then fall when it is pulled out (after <paramref name="delay"/> s).</summary>
+    public void DieAfter(float delay) => dieAt = Time.time + delay;
+
     public void Die(int variant = -1)
     {
         if (deathVariant >= 0) return;
+        dieAt = -1f;
         deathVariant = variant >= 0 ? variant % Deaths.Length : Random.Range(0, Deaths.Length);
         deathEnd = Time.time + DeathLength[deathVariant];
         overrideState = null;
@@ -75,6 +80,7 @@ public class KnightAnimator : MonoBehaviour
     public void Revive()
     {
         deathVariant = -1;
+        dieAt = -1f;
         overrideState = null;
         current = null;
         if (stars) stars.SetActive(false);
@@ -92,11 +98,13 @@ public class KnightAnimator : MonoBehaviour
         if (d.magnitude > 2f) inst = 0f;                     // teleport (meeting, passage)
         speed = Mathf.Lerp(speed, inst, 1f - Mathf.Exp(-12f * dt));
 
-        if (character != null && !character.IsAlive && deathVariant < 0 && !character.Ejected) Die();
+        if (dieAt > 0f && Time.time >= dieAt) Die();
+        if (character != null && !character.IsAlive && deathVariant < 0 && !character.Ejected && dieAt < 0f) Die();
 
         string want;
         float animSpeed = 1f;
-        if (deathVariant >= 0)
+        if (dieAt > 0f) want = Tremble;                          // blade still in: shudder
+        else if (deathVariant >= 0)
             want = Time.time < deathEnd ? Deaths[deathVariant] : (deathVariant == 2 ? KnockedOutFront : KnockedOut);
         else if (overrideState != null && Time.time < overrideUntil) want = overrideState;
         else

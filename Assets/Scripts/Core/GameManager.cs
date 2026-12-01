@@ -344,15 +344,19 @@ public class GameManager : MonoBehaviour
     public void KnockOut(Character killer, Character victim)
     {
         if (State != GameState.Playing || !victim.IsAlive || victim.InTransit) return;
-        // The killer strikes (attack animation), blood flies, the victim plays a death animation (KnightAnimator).
+        // The killer steps in and stabs; the victim shudders with the blade in and falls when it is pulled out.
         var dir = victim.transform.position - killer.transform.position; dir.y = 0;
         if (dir.sqrMagnitude < 0.01f) dir = killer.transform.forward;
+        dir.Normalize();
         if (killer.Anim && !killer.InTransit)
         {
-            killer.transform.rotation = Quaternion.LookRotation(dir);
+            killer.Teleport(victim.transform.position - dir * 0.95f, victim.transform.position);
+            victim.transform.rotation = Quaternion.LookRotation(-dir);
             killer.Anim.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+            StartCoroutine(StabFX(killer, victim, dir));
         }
-        Blood.Spawn(victim.transform.position, dir, victim.transform.position.y);
+        else Blood.Spawn(victim.transform.position, dir, victim.transform.position.y);
+        if (victim.Anim) victim.Anim.DieAfter(KnightAnimator.AttackPull + 0.05f);
         victim.KnockOut();
         RemoveRemainingTasks(victim);
         Debug.Log($"[Traitor] {killer.displayName} knocked out {victim.displayName}");
@@ -371,6 +375,22 @@ public class GameManager : MonoBehaviour
             return;
         }
         if (!CheckTraitorWin()) CheckTaskWin();
+    }
+
+    /// <summary>Blade in (small spray), blade out (burst + splat). Lends the killer a wooden sword if they hold no blade.</summary>
+    IEnumerator StabFX(Character killer, Character victim, Vector3 dir)
+    {
+        var cust = killer.Customizer;
+        string oldItem = cust ? cust.item : null;
+        bool lend = cust && oldItem != "Item_WoodenSword";
+        if (lend) cust.Set(CosmeticSlot.Item, "Item_WoodenSword");
+        var chest = victim.transform.position + Vector3.up * 0.7f;
+        yield return new WaitForSeconds(KnightAnimator.AttackHit);
+        Blood.Spray(chest, -dir, 0.5f);
+        yield return new WaitForSeconds(KnightAnimator.AttackPull - KnightAnimator.AttackHit);
+        Blood.Spawn(victim.transform.position, -dir, victim.transform.position.y);
+        yield return new WaitForSeconds(KnightAnimator.AttackLength - KnightAnimator.AttackPull);
+        if (lend && cust) cust.Set(CosmeticSlot.Item, oldItem);
     }
 
     bool CheckTraitorWin()

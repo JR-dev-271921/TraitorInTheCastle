@@ -110,11 +110,14 @@ public static class BuildHome
         Obj("HallLeftWall", Box(new Vector3(LX - 15, 3.5f, 4), new Vector3(0.6f, 7, 16)), hallWall, lobby);
         Obj("HallRightWall", Box(new Vector3(LX + 15, 3.5f, 4), new Vector3(0.6f, 7, 16)), hallWall, lobby);
         var bricks = new List<(Mesh, Matrix4x4)>();
+        // mortar lines, kept off the doorway (frame spans x +-3.2, up to the arch at ~7.2 m)
         for (float y = 0.6f; y < 7f; y += 0.7f)
-            bricks.Add((Box(Vector3.zero, new Vector3(34, 0.06f, 0.04f)), Matrix4x4.Translate(new Vector3(LX, y, 10.68f))));
+            foreach (float sx in new[] { -1f, 1f })
+                bricks.Add((Box(Vector3.zero, new Vector3(13.8f, 0.06f, 0.04f)), Matrix4x4.Translate(new Vector3(LX + sx * 10.1f, y, 10.68f))));
         for (float y = 0.6f; y < 7f; y += 0.7f)
             for (float x = -16f + ((int)(y / 0.7f) % 2) * 1.2f; x < 17f; x += 2.4f)
-                bricks.Add((Box(Vector3.zero, new Vector3(0.06f, 0.7f, 0.04f)), Matrix4x4.Translate(new Vector3(LX + x, y + 0.35f, 10.68f))));
+                if (Mathf.Abs(x) > 3.3f)
+                    bricks.Add((Box(Vector3.zero, new Vector3(0.06f, 0.7f, 0.04f)), Matrix4x4.Translate(new Vector3(LX + x, y + 0.35f, 10.68f))));
         Obj("HallBricks", Combine(bricks), hallLine, lobby);
         Obj("Carpet", Lathe(new[] { (4.3f, 0f), (6.1f, 0f), (6.1f, 0.04f), (4.3f, 0.04f) }, 56, closed: true), carpet, lobby, new Vector3(LX, 0.01f, 1.2f));
         Obj("CarpetTrim", Lathe(new[] { (5.15f, 0.05f), (5.3f, 0.05f), (5.3f, 0.06f), (5.15f, 0.06f) }, 56, closed: true), gold, lobby, new Vector3(LX, 0.01f, 1.2f));
@@ -260,8 +263,63 @@ public static class BuildHome
         var glowMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/DoorGlow.mat");
         if (!glowMat) { glowMat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(glowMat, MatDir + "/DoorGlow.mat"); }
         glowMat.SetColor("_BaseColor", H("ffe9a8"));
-        var glow = Obj("DoorGlow", Box(Vector3.zero, new Vector3(4.8f, 5.2f, 0.1f)), glowMat, lobby, new Vector3(LX, 2.6f, 11.4f));
-        return (left, right, glow);
+        var room = ThroneRoom(lobby, gold, glowMat);
+        return (left, right, room);
+    }
+
+    // ------------------------------------------------------------------ throne room (seen through the open door)
+    static GameObject ThroneRoom(Transform lobby, Material gold, Material sunlight)
+    {
+        var root = new GameObject("ThroneRoom").transform;
+        root.SetParent(lobby, false);
+        var floor = M("ThroneFloor", "e9d6a6", 0); var wall = M("ThroneWall", "c9b0e8"); var carpet = M("ThroneCarpet", "c92a3a");
+        var dais = M("ThroneDais", "9c86d6"); var red = M("ThroneRed", "c92a3a"); var blue = M("BannerBlue", "2e7bf0");
+        Matrix4x4 T(float x, float y, float z) => Matrix4x4.Translate(new Vector3(x, y, z));
+        const float Z0 = 11.3f;
+        Obj("TRFloor", Box(new Vector3(0, -0.1f, 0), new Vector3(12, 0.2f, 12)), floor, root, new Vector3(LX, 0, Z0 + 6));
+        Obj("TRWallL", Box(Vector3.zero, new Vector3(0.5f, 8, 12)), wall, root, new Vector3(LX - 6, 4, Z0 + 6));
+        Obj("TRWallR", Box(Vector3.zero, new Vector3(0.5f, 8, 12)), wall, root, new Vector3(LX + 6, 4, Z0 + 6));
+        Obj("TRBack", Box(Vector3.zero, new Vector3(12, 8, 0.5f)), wall, root, new Vector3(LX, 4, Z0 + 11.5f));
+        // sunlit windows on the back wall
+        foreach (float x in new[] { -3.8f, 3.8f })
+            Obj("TRWindow", Prism(new[] { new Vector2(-0.7f, 0), new Vector2(0.7f, 0), new Vector2(0.7f, 2.2f), new Vector2(0, 2.9f), new Vector2(-0.7f, 2.2f) }, 0.08f),
+                sunlight, root, new Vector3(LX + x, 2.6f, Z0 + 11.2f));
+        Obj("TRCarpet", Box(Vector3.zero, new Vector3(2.4f, 0.04f, 9f)), carpet, root, new Vector3(LX, 0.02f, Z0 + 4.4f));
+        var steps = new List<(Mesh, Matrix4x4)>
+        {
+            (Box(Vector3.zero, new Vector3(5.5f, 0.35f, 3.2f)), T(0, 0.175f, 0)),
+            (Box(Vector3.zero, new Vector3(4.2f, 0.35f, 2.4f)), T(0, 0.525f, 0.35f)),
+        };
+        Obj("TRDais", Combine(steps), dais, root, new Vector3(LX, 0, Z0 + 9.3f));
+        // the big throne
+        var body = new List<(Mesh, Matrix4x4)>
+        {
+            (Box(Vector3.zero, new Vector3(2.2f, 1.0f, 1.8f)), T(0, 0.5f, 0)),
+            (Prism(new[] { new Vector2(-1.1f, 0), new Vector2(1.1f, 0), new Vector2(1.1f, 3.4f), new Vector2(0, 4.3f), new Vector2(-1.1f, 3.4f) }, 0.4f), T(0, 0, 0.75f)),
+            (Box(Vector3.zero, new Vector3(0.32f, 0.6f, 1.6f)), T(-1.0f, 1.3f, 0)), (Box(Vector3.zero, new Vector3(0.32f, 0.6f, 1.6f)), T(1.0f, 1.3f, 0)),
+        };
+        var chev = new[] { new Vector2(-0.55f, 0), new Vector2(0, 0.45f), new Vector2(0.55f, 0), new Vector2(0.55f, 0.22f), new Vector2(0, 0.67f), new Vector2(-0.55f, 0.22f) };
+        var trim = new List<(Mesh, Matrix4x4)>
+        {
+            (Box(Vector3.zero, new Vector3(2.3f, 0.14f, 1.9f)), T(0, 1.02f, 0)),
+            (Prism(chev, 0.08f), T(0, 2.6f, 0.52f)), (Prism(chev, 0.08f), T(0, 1.9f, 0.52f)),
+            (Lathe(new[] { (0f, 0f), (0.26f, 0f), (0.26f, 0.3f), (0f, 0.42f) }, 12), T(0, 4.25f, 0.75f)),
+        };
+        var tp = new Vector3(LX, 0.7f, Z0 + 9.6f);
+        Obj("TRThrone", Combine(body), red, root, tp, null, null, Quaternion.Euler(0, 180, 0));
+        Obj("TRThroneTrim", Combine(trim), gold, root, tp, null, null, Quaternion.Euler(0, 180, 0));
+        foreach (float x in new[] { -3.2f, 3.2f })
+        {
+            Obj("TRBanner", Prism(new[] { new Vector2(-0.8f, 0), new Vector2(0.8f, 0), new Vector2(0.8f, -3.6f), new Vector2(0, -3.0f), new Vector2(-0.8f, -3.6f) }, 0.06f),
+                x < 0 ? red : blue, root, new Vector3(LX + x, 7.2f, Z0 + 11.15f));
+            Obj("TRPillar", Lathe(new[] { (0f, 0f), (0.55f, 0f), (0.45f, 0.4f), (0.4f, 7.4f), (0.55f, 8f), (0f, 8f) }, 12), wall, root, new Vector3(LX + x * 1.55f, 0, Z0 + 4f));
+        }
+        // warm light from the windows only lights the throne room
+        var l = new GameObject("TRLight").AddComponent<Light>();
+        l.transform.SetParent(root, false);
+        l.transform.position = new Vector3(LX, 5f, Z0 + 5f);
+        l.type = LightType.Point; l.range = 12f; l.intensity = 2.2f; l.color = H("ffe2a8"); l.shadows = LightShadows.None;
+        return root.gameObject;
     }
 
     // ------------------------------------------------------------------ lobby props
@@ -273,28 +331,6 @@ public static class BuildHome
         flame.SetColor("_BaseColor", H("ffd34d"));
         EditorUtility.SetDirty(flame);
         Matrix4x4 T(float x, float y, float z) => Matrix4x4.Translate(new Vector3(x, y, z));
-
-        // two red thrones with gold trim, set back against the wall on either side
-        var chevron = new[] { new Vector2(-0.4f, 0), new Vector2(0, 0.32f), new Vector2(0.4f, 0), new Vector2(0.4f, 0.16f), new Vector2(0, 0.48f), new Vector2(-0.4f, 0.16f) };
-        foreach (var (x, ry) in new[] { (-6.6f, 20f), (6.4f, -20f) })
-        {
-            var body = new List<(Mesh, Matrix4x4)>
-            {
-                (Box(Vector3.zero, new Vector3(1.5f, 0.7f, 1.3f)), T(0, 0.35f, 0)),
-                (Prism(new[] { new Vector2(-0.75f, 0), new Vector2(0.75f, 0), new Vector2(0.75f, 2.4f), new Vector2(0, 2.95f), new Vector2(-0.75f, 2.4f) }, 0.3f), T(0, 0, 0.55f)),
-                (Box(Vector3.zero, new Vector3(0.22f, 0.45f, 1.1f)), T(-0.7f, 0.9f, 0)), (Box(Vector3.zero, new Vector3(0.22f, 0.45f, 1.1f)), T(0.7f, 0.9f, 0)),
-            };
-            var trim = new List<(Mesh, Matrix4x4)>
-            {
-                (Box(Vector3.zero, new Vector3(1.6f, 0.1f, 1.4f)), T(0, 0.72f, 0)),
-                (Prism(chevron, 0.06f), T(0, 1.85f, 0.38f)),
-                (Prism(chevron, 0.06f), T(0, 1.35f, 0.38f)),
-                (Box(Vector3.zero, new Vector3(0.18f, 0.18f, 0.18f)), T(0, 3.0f, 0.55f)),
-            };
-            var pos = new Vector3(LX + x, 0, 7.6f); var rot = Quaternion.Euler(0, ry, 0);
-            Obj("Throne", Combine(body), throneRed, lobby, pos, null, null, rot);
-            Obj("ThroneTrim", Combine(trim), gold, lobby, pos, null, null, rot);
-        }
 
         // candles on the table (wax + gold dish + unlit flickering flame)
         foreach (var (x, z) in new[] { (-2.35f, 1.1f), (2.35f, 1.1f), (-1.2f, 3.0f), (1.4f, 2.95f) })

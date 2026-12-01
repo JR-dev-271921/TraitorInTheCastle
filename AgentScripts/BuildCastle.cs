@@ -1344,7 +1344,7 @@ public static class BuildCastle
         vcam.Follow = target; vcam.LookAt = target; vcam.Priority = 10;
         var lens = vcam.Lens; lens.FieldOfView = 48f; lens.FarClipPlane = 400f; vcam.Lens = lens;
         var follow = vcamGo.AddComponent<CinemachineFollow>();
-        follow.FollowOffset = new Vector3(0, 13f, -7.5f);
+        follow.FollowOffset = new Vector3(0, 8.5f, -10f);   // ~40° pitch: the whole knight reads, not just the helmet
         var ts = follow.TrackerSettings; ts.BindingMode = BindingMode.WorldSpace; ts.PositionDamping = new Vector3(0.3f, 0.3f, 0.3f);
         follow.TrackerSettings = ts;
         vcamGo.AddComponent<CinemachineRotationComposer>().Damping = Vector2.zero;

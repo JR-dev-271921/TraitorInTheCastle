@@ -20,6 +20,9 @@ public static class Blood
         runner.StartCoroutine(Splat(new Vector3(pos.x, floorY + 0.08f, pos.z) + dir.normalized * 0.25f, size));
     }
 
+    /// <summary>Droplets only (no floor splat): the moment a blade goes in.</summary>
+    public static void Spray(Vector3 at, Vector3 dir, float size = 0.6f) => Burst(at, dir, size);
+
     static void Burst(Vector3 at, Vector3 dir, float size)
     {
         if (!template)

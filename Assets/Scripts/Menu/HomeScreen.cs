@@ -546,6 +546,7 @@ public class HomeScreen : MonoBehaviour
     {
         lobbyBusy = false;
         lobbyGroup.interactable = true;
+        lobbyGroup.alpha = 1f;
         closedCard.gameObject.SetActive(false);
         timerPill.gameObject.SetActive(true);
         foreach (var k in lobbyKnights)
@@ -620,7 +621,7 @@ public class HomeScreen : MonoBehaviour
         k.t.gameObject.SetActive(true);
         k.tag.SetActive(false);
         k.t.position = doorPoint ? doorPoint.position : k.slot.position;
-        yield return Walk(k.t, k.slot.position, 2.8f);
+        yield return WalkAround(k.t, k.slot.position, 2.8f);
         k.t.rotation = k.slot.rotation;
         k.tag.SetActive(true);
         Toast($"{k.name} joined the castle!");
@@ -638,7 +639,38 @@ public class HomeScreen : MonoBehaviour
         }
     }
 
-    /// <summary>Too few knights: the two guards march over and cut down whoever is there, then the lobby closes.</summary>
+    // ---- walking around the round table (centre 7.8 m in front of the door, top radius 3.5 m)
+    const float TableBlock = 3.95f, TablePath = 4.6f;
+    Vector3 TableCenter => doorPoint ? doorPoint.position + new Vector3(0, 0, -7.8f) : Vector3.zero;
+
+    static bool SegmentHitsCircle(Vector2 a, Vector2 b, float r)
+    {
+        var ab = b - a;
+        float t = ab.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(-a, ab) / ab.sqrMagnitude);
+        return (a + ab * t).magnitude < r;
+    }
+
+    /// <summary>Walk to target; if the straight line crosses the table, follow an arc around it instead.</summary>
+    IEnumerator WalkAround(Transform t, Vector3 target, float speed)
+    {
+        var c = TableCenter;
+        var a = new Vector2(t.position.x - c.x, t.position.z - c.z);
+        var b = new Vector2(target.x - c.x, target.z - c.z);
+        if (doorPoint && SegmentHitsCircle(a, b, TableBlock))
+        {
+            float aa = Mathf.Atan2(a.y, a.x), ab = Mathf.Atan2(b.y, b.x);
+            float d = Mathf.DeltaAngle(aa * Mathf.Rad2Deg, ab * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(d) / (Mathf.PI / 8f)));
+            for (int i = 0; i <= steps; i++)
+            {
+                float ang = aa + d * i / steps;
+                yield return Walk(t, c + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * TablePath, speed);
+            }
+        }
+        yield return Walk(t, target, speed);
+    }
+
+    /// <summary>Too few knights: the two guards march over and run whoever is there through, then the lobby closes.</summary>
     IEnumerator GuardsCloseLobby()
     {
         lobbyBusy = true;
@@ -647,32 +679,98 @@ public class HomeScreen : MonoBehaviour
         Toast("Time's up! The guards are coming...");
         var victims = lobbyKnights.FindAll(k => k.joined);
         var strikes = new List<Coroutine>();
-        for (int i = 0; i < guards.Count && victims.Count > 0; i++)
-            strikes.Add(StartCoroutine(GuardStrike(guards[i], victims[i % victims.Count], i * 0.45f, i == 0 ? -1f : 1f)));
+        // one guard per knight (two at most); with a lone knight the other guard keeps watch at the door
+        for (int i = 0; i < guards.Count && i < victims.Count; i++)
+            strikes.Add(StartCoroutine(GuardStrike(guards[i], victims[i], i * 0.6f, victims[i].t.position.x <= TableCenter.x ? -1f : 1f)));
         foreach (var s in strikes) yield return s;
-        yield return new WaitForSeconds(1.6f);
+        yield return new WaitForSeconds(1.4f);
         closedCard.gameObject.SetActive(true);
         yield return new WaitForSeconds(3.6f);
         ShowHome(true);
     }
 
+    static Transform FindDeep(Transform r, string n)
+    {
+        if (r.name == n) return r;
+        foreach (Transform c in r) { var x = FindDeep(c, n); if (x) return x; }
+        return null;
+    }
+
+    /// <summary>
+    /// Pike kill: walk up, lower the pike at the victim's chest, drive it in (the victim shudders, a little blood),
+    /// hold, pull it out (blood bursts, the victim falls), raise the pike again.
+    /// </summary>
     IEnumerator GuardStrike(KnightAnimator g, LobbyKnight v, float delay, float side)
     {
         yield return new WaitForSeconds(delay);
         var gt = g.transform;
-        // each guard comes in from its own side so the kill stays visible from the camera
-        var spot = v.t.position + new Vector3(side * 1.35f, 0, 0.35f);
-        yield return Walk(gt, spot, 3.4f);
-        var away = gt.position - v.t.position; away.y = 0; away.Normalize();
-        gt.rotation = Quaternion.LookRotation(-away);
-        g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
-        yield return new WaitForSeconds(KnightAnimator.AttackHit);
-        if (!v.a.IsDead)
-        {
+        const float stand = 2.6f;
+        var spot = v.t.position + new Vector3(side * stand, 0, 0.5f);
+        var c = TableCenter;
+        var rel = new Vector2(spot.x - c.x, spot.z - c.z);                    // keep clear of the table
+        if (rel.magnitude < TableBlock + 0.8f) { rel = rel.normalized * (TableBlock + 0.8f); spot = new Vector3(c.x + rel.x, spot.y, c.z + rel.y); }
+        yield return WalkAround(gt, spot, 3.4f);
+        var dir = v.t.position - gt.position; dir.y = 0; dir.Normalize();
+        gt.rotation = Quaternion.LookRotation(dir);
+        v.t.rotation = Quaternion.LookRotation(-dir);
+
+        var pike = FindDeep(gt, "COS_Item_Pike");
+        var mf = pike ? pike.GetComponent<MeshFilter>() : null;
+        var chest = v.t.position + Vector3.up * 0.85f;
+        if (!pike || !mf)
+        {   // no pike: plain stab with the hand
+            g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+            v.a.DieAfter(KnightAnimator.AttackPull);
+            yield return new WaitForSeconds(KnightAnimator.AttackPull);
             v.tag.SetActive(false);
-            v.a.Die();
-            Blood.Spawn(v.t.position, -away, v.slot.position.y, 1.6f);
+            Blood.Spawn(v.t.position, -dir, v.slot.position.y, 1.4f);
+            yield break;
         }
+
+        var lp0 = pike.localPosition; var lr0 = pike.localRotation;
+        var r0 = pike.rotation;
+        var axisL = Quaternion.Inverse(r0) * Vector3.up;                 // pike axis in its own space (held upright)
+        var bnd = mf.sharedMesh.bounds;
+        var ax = new Vector3(Mathf.Abs(axisL.x), Mathf.Abs(axisL.y), Mathf.Abs(axisL.z));
+        var tipL = bnd.center + axisL * Vector3.Dot(bnd.extents, ax);
+        float scale = pike.lossyScale.x;
+        var hand = pike.parent;
+        var gp0 = gt.position;
+
+        // places the pike so its tip is `pen` metres past the chest (negative = still outside), through the hand
+        void Aim(float pen, float blend)
+        {
+            pike.localPosition = lp0; pike.localRotation = lr0;            // animated hold pose
+            var held = pike.rotation; var heldPos = pike.position;
+            var tip = chest + dir * pen;
+            var d = (tip - hand.position).normalized;
+            var rot = Quaternion.FromToRotation(r0 * axisL, d) * r0;
+            var pos = tip - rot * (tipL * scale);
+            pike.SetPositionAndRotation(Vector3.Lerp(heldPos, pos, blend), Quaternion.Slerp(held, rot, blend));
+        }
+
+        for (float t = 0; t < 0.4f; t += Time.deltaTime) { Aim(-1.1f, Mathf.SmoothStep(0, 1, t / 0.4f)); yield return null; }
+        for (float t = 0; t < 0.14f; t += Time.deltaTime)                  // thrust
+        {
+            float k = t / 0.14f;
+            gt.position = gp0 + dir * 0.4f * k;
+            Aim(Mathf.Lerp(-1.1f, 0.35f, k), 1f);
+            yield return null;
+        }
+        v.a.DieAfter(0.75f);                                               // shudders while run through
+        Blood.Spray(chest, -dir, 0.7f);
+        for (float t = 0; t < 0.7f; t += Time.deltaTime) { Aim(0.35f, 1f); yield return null; }
+        v.tag.SetActive(false);
+        Blood.Spawn(v.t.position, -dir, v.slot.position.y, 1.5f);           // pulled out
+        for (float t = 0; t < 0.25f; t += Time.deltaTime)
+        {
+            float k = t / 0.25f;
+            gt.position = gp0 + dir * 0.4f * (1 - k);
+            Aim(Mathf.Lerp(0.35f, -1.1f, k), 1f);
+            yield return null;
+        }
+        for (float t = 0; t < 0.4f; t += Time.deltaTime) { Aim(-1.1f, 1f - Mathf.SmoothStep(0, 1, t / 0.4f)); yield return null; }
+        pike.localPosition = lp0; pike.localRotation = lr0;
     }
 
     public void StartMatch()
@@ -682,53 +780,56 @@ public class HomeScreen : MonoBehaviour
         StartCoroutine(OpenGateAndGo());
     }
 
-    /// <summary>The guards turn and haul the great door open; the party marches out; load the castle.</summary>
+    /// <summary>
+    /// The UI fades, the guards haul the great door open and the camera pushes in to the throne room;
+    /// the party walks around the table and out through the gate; load the castle.
+    /// </summary>
     IEnumerator OpenGateAndGo()
     {
         lobbyBusy = true;
         lobbyGroup.interactable = false;
         timerPill.gameObject.SetActive(false);
         MatchSettings.StartOnLoad = true;
-        Toast("The guards open the gate!");
         foreach (var k in lobbyKnights)      // anyone still walking in arrives at once
             if (k.joined) { k.t.gameObject.SetActive(true); k.t.SetPositionAndRotation(k.slot.position, k.slot.rotation); k.tag.SetActive(true); }
         foreach (var g in guards)
         {
             g.transform.rotation = Quaternion.LookRotation(Vector3.forward);
-            g.PlayOverride(KnightAnimator.Attack, KnightAnimator.AttackLength);
+            g.PlayOverride(KnightAnimator.DoTask, 1.8f);                   // haul the doors
         }
-        yield return new WaitForSeconds(0.35f);
         if (doorGlow) doorGlow.SetActive(true);
-        for (float t = 0; t < 1.6f; t += Time.deltaTime)
+        var c0 = cam.transform.position; var q0 = cam.transform.rotation; float f0 = cam.fieldOfView;
+        var c1 = TableCenter + new Vector3(0, 4.0f, -5.2f);                  // behind the table, the gate framed ahead
+        var q1 = Quaternion.LookRotation((doorPoint.position + new Vector3(0, 1.6f, 6f)) - c1);
+        for (float t = 0; t < 2.0f; t += Time.deltaTime)
         {
-            float e = Mathf.SmoothStep(0f, 1f, t / 1.6f);
-            if (doorLeft) doorLeft.localRotation = Quaternion.Euler(0, 100f * e, 0);
-            if (doorRight) doorRight.localRotation = Quaternion.Euler(0, -100f * e, 0);
+            float e = Mathf.SmoothStep(0f, 1f, t / 2.0f);
+            float d = Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 1.6f);
+            lobbyGroup.alpha = 1f - Mathf.Clamp01(t / 0.35f);
+            if (doorLeft) doorLeft.localRotation = Quaternion.Euler(0, 100f * d, 0);
+            if (doorRight) doorRight.localRotation = Quaternion.Euler(0, -100f * d, 0);
+            cam.transform.SetPositionAndRotation(Vector3.Lerp(c0, c1, e), Quaternion.Slerp(q0, q1, e));
+            cam.fieldOfView = Mathf.Lerp(f0, 44f, e);
             yield return null;
         }
+        Toast("The gate is open: to the castle!");
         foreach (var g in guards) g.transform.rotation = Quaternion.LookRotation(Vector3.back);
         int n = 0;
         foreach (var k in lobbyKnights)
             if (k.joined && doorPoint)
             {
                 k.tag.SetActive(false);
-                StartCoroutine(MarchOut(k.t, n++ * 0.25f, (n % 2 == 0) ? -1f : 1f));
+                StartCoroutine(MarchOut(k.t, n++ * 0.3f));
             }
-        yield return new WaitForSeconds(3.2f);
+        yield return new WaitForSeconds(3.4f);
         yield return LoadCastle();
     }
 
-    IEnumerator MarchOut(Transform t, float delay, float side)
+    IEnumerator MarchOut(Transform t, float delay)
     {
         yield return new WaitForSeconds(delay);
-        // around the round table (radius ~3.5 m), then through the door
-        var c = doorPoint.position + new Vector3(0, 0, -7.8f);
-        var p = t.position - c; p.y = 0;
-        float s = Mathf.Abs(p.x) > 0.5f ? Mathf.Sign(p.x) : side;
-        yield return Walk(t, c + new Vector3(s * 4.4f, 0, Mathf.Min(p.z, 0.5f)), 4.2f);
-        yield return Walk(t, c + new Vector3(s * 3.6f, 0, 5.2f), 4.2f);
-        yield return Walk(t, doorPoint.position, 4.2f);
-        yield return Walk(t, doorPoint.position + Vector3.forward * 3f, 4.2f);
+        yield return WalkAround(t, doorPoint.position, 4.2f);
+        yield return Walk(t, doorPoint.position + Vector3.forward * 4f, 4.2f);
     }
 
     void SetCam(Transform pose)
