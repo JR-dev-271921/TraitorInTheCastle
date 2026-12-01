@@ -1,0 +1,440 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+public enum GameState { Playing, Meeting, Ended }
+
+/// <summary>What the USE button would do right now.</summary>
+public enum UseKind { None, Task, Passage, Body }
+
+/// <summary>Owns the round: roles, chores, knockouts, secret passages, meetings, moat banishment and the result.</summary>
+[DefaultExecutionOrder(-100)]
+public class GameManager : MonoBehaviour
+{
+    public static GameManager I { get; private set; }
+#if UNITY_EDITOR
+    /// <summary>Editor-only test hook: EditorPrefs key holding "Player", a bot name, or empty for random.</summary>
+    public const string ForceTraitorPref = "TITC.ForceTraitor";
+#endif
+
+    [Header("Rules")]
+    public int choresPerPlayer = 3;
+    public float firstKillCooldown = 20f;
+    public float killCooldown = 25f;
+    public float playerKillRange = 2.2f;
+    public float meetingVoteTime = 30f;
+    public float scuffleHearingRadius = 18f;
+    public float interactRange = 2.8f;
+    public LayerMask wallMask;
+
+    [Header("Scene refs")]
+    public Transform greatBell;
+    public Transform meetingCenter;
+    public float meetingRadius = 7f;
+    public Transform moatThrowPoint;
+    public Transform moatLandingPoint;
+    public CinemachineCamera moatCamera;
+
+    [HideInInspector] public List<Character> characters = new List<Character>();
+    [HideInInspector] public List<TaskStation> stations = new List<TaskStation>();
+    [HideInInspector] public List<Room> rooms = new List<Room>();
+    [HideInInspector] public List<SecretPassage> passages = new List<SecretPassage>();
+
+    public GameState State { get; private set; } = GameState.Playing;
+    public Character Player { get; private set; }
+    public Character Traitor { get; private set; }
+    public bool PlayerIsTraitor => Player != null && Player.isTraitor;
+    public int TotalTasks { get; private set; }
+    public int DoneTasks { get; private set; }
+    public bool PlayerBellUsed { get; private set; }
+    public bool PlayerWon { get; private set; }
+    public string EndReason { get; private set; }
+    public string LastMeetingResult { get; private set; }
+    public bool InCutscene { get; private set; }
+    public float PlayerKillCooldown { get; private set; }
+
+    public float TaskProgress => TotalTasks == 0 ? 0f : (float)DoneTasks / TotalTasks;
+
+    bool playerVoted;
+    Character playerVote;
+
+    void Awake()
+    {
+        I = this;
+        characters = FindObjectsByType<Character>(FindObjectsSortMode.None)
+            .OrderBy(c => c.isPlayer ? 0 : 1).ThenBy(c => c.displayName).ToList();
+        stations = FindObjectsByType<TaskStation>(FindObjectsSortMode.None).OrderBy(s => s.roomName).ToList();
+        rooms = FindObjectsByType<Room>(FindObjectsSortMode.None).ToList();
+        passages = FindObjectsByType<SecretPassage>(FindObjectsSortMode.None).ToList();
+        Player = characters.FirstOrDefault(c => c.isPlayer);
+
+        // Anyone, including the player, can be the Traitor.
+        string forced = "";
+#if UNITY_EDITOR
+        forced = UnityEditor.EditorPrefs.GetString(ForceTraitorPref, "");
+#endif
+        if (characters.Count > 1)
+        {
+            Traitor = forced == "Player" ? Player : characters.FirstOrDefault(c => !c.isPlayer && c.displayName == forced);
+            if (Traitor == null) Traitor = characters[Random.Range(0, characters.Count)];
+            Traitor.isTraitor = true;
+        }
+
+        // Three random chores each. The Traitor's are fake (they do not count).
+        foreach (var c in characters)
+        {
+            c.tasks = stations.OrderBy(_ => Random.value).Take(choresPerPlayer).ToList();
+            if (!c.isTraitor) TotalTasks += c.tasks.Count;
+        }
+        PlayerKillCooldown = firstKillCooldown;
+        Debug.Log($"[Game] Traitor is {(Traitor ? Traitor.displayName : "nobody")}. Player chores: {string.Join(", ", Player ? Player.tasks.Select(t => t.choreName) : new string[0])}");
+    }
+
+    void OnDestroy() { if (I == this) I = null; }
+
+    void Update()
+    {
+        if (State == GameState.Playing && PlayerIsTraitor) PlayerKillCooldown -= Time.deltaTime;
+    }
+
+    // ---------------- Queries ----------------
+
+    public string RoomNameAt(Vector3 p)
+    {
+        foreach (var r in rooms) if (r.isMainRoom && r.ContainsXZ(p)) return r.roomName;
+        foreach (var r in rooms) if (!r.isMainRoom && r.ContainsXZ(p)) return r.roomName;
+        return "Corridor";
+    }
+
+    static float FlatDist(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
+
+    public bool HasLineOfSight(Vector3 a, Vector3 b)
+    {
+        a.y = 1.2f; b.y = 0.8f;
+        return !Physics.Linecast(a, b, wallMask, QueryTriggerInteraction.Ignore);
+    }
+
+    bool PlayerFree => Player != null && Player.IsAlive && !Player.InTransit && State == GameState.Playing;
+
+    public TaskStation NearestUsableStation()
+    {
+        if (!PlayerFree) return null;
+        TaskStation best = null; float bestD = interactRange;
+        foreach (var s in Player.tasks)
+        {
+            float d = FlatDist(s.transform.position, Player.transform.position);
+            if (d < bestD) { best = s; bestD = d; }
+        }
+        return best;
+    }
+
+    public SecretPassage NearestPassage()
+    {
+        if (!PlayerFree) return null;
+        SecretPassage best = null; float bestD = interactRange;
+        foreach (var p in passages)
+        {
+            float d = FlatDist(p.UsePosition, Player.transform.position);
+            if (d < bestD) { best = p; bestD = d; }
+        }
+        return best;
+    }
+
+    public Character NearestReportableBody()
+    {
+        if (!PlayerFree) return null;
+        Character best = null; float bestD = interactRange + 0.7f;
+        foreach (var c in characters)
+        {
+            if (c.IsAlive || c.Ejected || c.BodyCleared) continue;
+            float d = FlatDist(c.transform.position, Player.transform.position);
+            if (d < bestD) { best = c; bestD = d; }
+        }
+        return best;
+    }
+
+    public UseKind CurrentUse(out Component target)
+    {
+        target = NearestReportableBody();
+        if (target) return UseKind.Body;
+        target = NearestPassage();
+        if (target) return UseKind.Passage;
+        target = NearestUsableStation();
+        if (target) return UseKind.Task;
+        return UseKind.None;
+    }
+
+    public bool CanRingBell() => PlayerFree && !PlayerBellUsed && greatBell != null &&
+                                 FlatDist(greatBell.position, Player.transform.position) < interactRange + 1.2f;
+
+    public Character KnockOutTarget()
+    {
+        if (!PlayerFree || !PlayerIsTraitor || PlayerKillCooldown > 0f) return null;
+        Character best = null; float bestD = playerKillRange;
+        foreach (var c in characters)
+        {
+            if (c == Player || !c.IsAlive || c.InTransit) continue;
+            float d = FlatDist(c.transform.position, Player.transform.position);
+            if (d < bestD) { best = c; bestD = d; }
+        }
+        return best;
+    }
+
+    // ---------------- Player actions ----------------
+
+    public void PlayerUse()
+    {
+        switch (CurrentUse(out var t))
+        {
+            case UseKind.Body: ReportBody(Player, (Character)t); break;
+            case UseKind.Passage:
+                var msg = ((SecretPassage)t).TryUse(Player);
+                if (msg != null) GameUI.I?.Toast(msg);
+                break;
+            case UseKind.Task: GameUI.I?.OpenMinigame((TaskStation)t); break;
+        }
+    }
+
+    public void PlayerReport()
+    {
+        var body = NearestReportableBody();
+        if (body) ReportBody(Player, body);
+    }
+
+    public void PlayerRingBell()
+    {
+        if (!CanRingBell()) return;
+        PlayerBellUsed = true;
+        StartMeeting(Player, "You rang the Great Bell!");
+    }
+
+    public void PlayerKnockOut()
+    {
+        var t = KnockOutTarget();
+        if (!t) return;
+        PlayerKillCooldown = killCooldown;
+        KnockOut(Player, t);
+    }
+
+    // ---------------- Chores ----------------
+
+    public void CompleteTask(Character c, TaskStation s)
+    {
+        if (State == GameState.Ended || c == null || !c.tasks.Remove(s)) return;
+        if (c.isTraitor) { if (c.isPlayer) GameUI.I?.Toast("Chore faked. Nobody suspects a thing..."); return; }
+        DoneTasks++;
+        if (c.isPlayer) GameUI.I?.Toast($"Chore done: {s.choreName}");
+        CheckTaskWin();
+    }
+
+    void RemoveRemainingTasks(Character c)
+    {
+        if (!c.isTraitor) TotalTasks -= c.tasks.Count;
+        c.tasks.Clear();
+    }
+
+    bool CheckTaskWin()
+    {
+        if (State == GameState.Ended || TotalTasks <= 0 || DoneTasks < TotalTasks) return false;
+        EndGame(false, "Every chore is done. The castle is ready for the feast!");
+        return true;
+    }
+
+    // ---------------- Knockouts ----------------
+
+    public void KnockOut(Character killer, Character victim)
+    {
+        if (State != GameState.Playing || !victim.IsAlive || victim.InTransit) return;
+        victim.KnockOut();
+        RemoveRemainingTasks(victim);
+        Debug.Log($"[Traitor] {killer.displayName} knocked out {victim.displayName}");
+
+        foreach (var c in characters)
+        {
+            if (!c.IsAlive || c == killer || !c.TryGetComponent<BotBrain>(out var bot)) continue;
+            float d = Vector3.Distance(c.transform.position, killer.transform.position);
+            if (d < 10f && HasLineOfSight(c.transform.position, killer.transform.position)) bot.AddSuspicion(killer, 4f); // saw it
+            else if (d < scuffleHearingRadius) bot.AddSuspicion(killer, 1.5f);                                           // heard it
+        }
+
+        if (victim.isPlayer)
+        {
+            EndGame(true, $"You were knocked out by the Traitor, {killer.displayName}!");
+            return;
+        }
+        if (!CheckTraitorWin()) CheckTaskWin();
+    }
+
+    bool CheckTraitorWin()
+    {
+        if (State == GameState.Ended || Traitor == null) return false;
+        int crewAlive = characters.Count(c => c.IsAlive && !c.isTraitor);
+        if (crewAlive > 1) return false;
+        EndGame(true, "Too few loyal knights remain. The Traitor has taken the castle!");
+        return true;
+    }
+
+    // ---------------- Meetings ----------------
+
+    public void ReportBody(Character reporter, Character body)
+    {
+        if (State != GameState.Playing) return;
+        if (reporter.TryGetComponent<BotBrain>(out var bot))
+        {
+            Character nearest = null; float nd = 12f;
+            foreach (var c in characters)
+            {
+                if (!c.IsAlive || c == reporter) continue;
+                float d = Vector3.Distance(c.transform.position, body.transform.position);
+                if (d < nd) { nearest = c; nd = d; }
+            }
+            bot.AddSuspicion(nearest, 1f);
+        }
+        string who = reporter.isPlayer ? "You" : reporter.displayName;
+        StartMeeting(reporter, $"{who} found {body.displayName} knocked out in the {RoomNameAt(body.transform.position)}!");
+    }
+
+    public void StartMeeting(Character caller, string title)
+    {
+        if (State != GameState.Playing) return;
+        State = GameState.Meeting;
+        GameUI.I?.CloseMinigame();
+
+        // Clear away bodies and gather everyone round the Great Hall.
+        foreach (var c in characters) if (!c.IsAlive && !c.Ejected) { c.BodyCleared = true; c.gameObject.SetActive(false); }
+        var alive = characters.Where(c => c.IsAlive).ToList();
+        Vector3 center = meetingCenter ? meetingCenter.position : Vector3.zero;
+        for (int i = 0; i < alive.Count; i++)
+        {
+            float a = (i / (float)alive.Count) * Mathf.PI * 2f;
+            var p = center + new Vector3(Mathf.Cos(a) * meetingRadius, 0, Mathf.Sin(a) * meetingRadius * 0.7f);
+            if (NavMesh.SamplePosition(p, out var hit, 2f, NavMesh.AllAreas)) p = hit.position;
+            alive[i].Teleport(p, center);
+        }
+        Debug.Log($"[Meeting] {title}");
+        StartCoroutine(MeetingRoutine(title, alive));
+    }
+
+    public void PlayerCastVote(Character target)
+    {
+        if (State != GameState.Meeting || playerVoted) return;
+        playerVote = target;
+        playerVoted = true;
+    }
+
+    IEnumerator MeetingRoutine(string title, List<Character> alive)
+    {
+        playerVoted = false; playerVote = null;
+        GameUI.I?.ShowMeeting(title, alive);
+        float t = meetingVoteTime;
+        while (t > 0f && !playerVoted)
+        {
+            t -= Time.deltaTime;
+            GameUI.I?.SetMeetingTimer(t);
+            yield return null;
+        }
+        GameUI.I?.LockVoting();
+
+        var votes = new Dictionary<Character, int>();
+        int skips = 0;
+        void Add(Character c) { if (c == null) skips++; else votes[c] = votes.TryGetValue(c, out var n) ? n + 1 : 1; }
+        if (Player != null && Player.IsAlive) Add(playerVote);
+        foreach (var c in alive)
+            if (!c.isPlayer && c.TryGetComponent<BotBrain>(out var bot)) Add(bot.ChooseVote(alive, playerVote));
+
+        int max = skips; Character ejected = null; int atMax = 1;
+        foreach (var kv in votes)
+        {
+            if (kv.Value > max) { max = kv.Value; ejected = kv.Key; atMax = 1; }
+            else if (kv.Value == max) atMax++;
+        }
+        if (atMax > 1) ejected = null; // tie (or tie with skip): nobody leaves
+
+        string verdict = ejected == null ? "The vote is split. No one is banished."
+            : (ejected.isPlayer ? "You are" : ejected.displayName + " is") + " banished from the castle!";
+        GameUI.I?.ShowVoteResults(votes, skips, verdict);
+        yield return new WaitForSeconds(3.5f);
+        GameUI.I?.HideMeeting();
+
+        if (ejected != null)
+        {
+            string reveal = ejected.isTraitor ? $"{(ejected.isPlayer ? "You were" : ejected.displayName + " was")} the Traitor!"
+                                              : $"{(ejected.isPlayer ? "You were" : ejected.displayName + " was")} NOT the Traitor.";
+            LastMeetingResult = $"{ejected.displayName} thrown into the moat. {reveal}";
+            Debug.Log($"[Meeting] {LastMeetingResult}");
+            yield return MoatThrow(ejected, reveal);
+            ejected.Eject();
+            if (ejected.isTraitor) { EndGame(false, $"{ejected.displayName} the Traitor was thrown into the moat. The castle is safe!"); yield break; }
+            if (ejected.isPlayer) { EndGame(true, "The court threw you into the moat. Wrong knight!"); yield break; }
+            RemoveRemainingTasks(ejected);
+        }
+        else
+        {
+            LastMeetingResult = verdict;
+            Debug.Log($"[Meeting] {verdict}");
+        }
+        if (CheckTraitorWin() || CheckTaskWin()) yield break;
+
+        State = GameState.Playing;
+        foreach (var c in characters) if (c.TryGetComponent<BotBrain>(out var b)) b.OnMeetingEnded();
+    }
+
+    /// <summary>Short cutscene: the banished knight is hurled from the battlements into the moat.</summary>
+    IEnumerator MoatThrow(Character c, string reveal)
+    {
+        InCutscene = true;
+        VisionMask.I?.SetVisible(false);
+        if (moatCamera) moatCamera.Priority = 100;
+        c.Freeze();
+        Vector3 from = moatThrowPoint ? moatThrowPoint.position : c.transform.position;
+        Vector3 to = moatLandingPoint ? moatLandingPoint.position : from + Vector3.forward * 8f;
+        c.transform.SetPositionAndRotation(from, Quaternion.LookRotation(Vector3.ProjectOnPlane(to - from, Vector3.up)));
+        GameUI.I?.ShowCaption($"{(c.isPlayer ? "You are" : c.displayName + " is")} thrown into the moat...");
+        yield return new WaitForSeconds(1.0f);
+
+        float dur = 1.3f;
+        Vector3 start = c.transform.position;
+        for (float t = 0; t < dur; t += Time.deltaTime)
+        {
+            float k = t / dur;
+            var p = Vector3.Lerp(start, to, k);
+            p.y += Mathf.Sin(k * Mathf.PI) * 5f;
+            c.transform.position = p;
+            c.transform.Rotate(Vector3.right, 540f * Time.deltaTime, Space.Self);
+            yield return null;
+        }
+        FX.I?.Splash(to, 60);
+        FX.I?.Ripples(to, 2.5f, 3.5f);
+        for (float t = 0; t < 0.8f; t += Time.deltaTime)
+        {
+            c.transform.position = to + Vector3.down * (t * 3f);
+            yield return null;
+        }
+        foreach (var r in c.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        GameUI.I?.ShowCaption(reveal);
+        yield return new WaitForSeconds(2.5f);
+        GameUI.I?.ShowCaption(null);
+        if (moatCamera) moatCamera.Priority = -1;
+        VisionMask.I?.SetVisible(true);
+        InCutscene = false;
+    }
+
+    // ---------------- End ----------------
+
+    /// <summary>Ends the round. <paramref name="traitorWins"/> decides the winner; the player's result depends on their role.</summary>
+    public void EndGame(bool traitorWins, string reason)
+    {
+        if (State == GameState.Ended) return;
+        State = GameState.Ended;
+        PlayerWon = Player != null && (Player.isTraitor == traitorWins);
+        EndReason = reason;
+        Debug.Log($"[GameOver] {(traitorWins ? "Traitor" : "Loyal knights")} win. Player {(PlayerWon ? "VICTORY" : "DEFEAT")}: {reason}");
+        GameUI.I?.ShowEnd(PlayerWon, reason, Traitor ? (Traitor.isPlayer ? "you" : Traitor.displayName) : "nobody");
+    }
+
+    public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+}
