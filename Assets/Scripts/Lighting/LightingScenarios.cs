@@ -30,6 +30,8 @@ public class LightingScenarios : MonoBehaviour
     public float poolIntensity = 1.6f;
     public LayerMask poolCullingMask = ~0;
     public int particleTorches = 12;
+    [Tooltip("Embers / fire particles only play on torches this close to the player.")]
+    public float emberRange = 10f;
     public Vector3 lanternOffset = new Vector3(0f, 2.6f, -1.8f);
 
     public TimeOfDay Current { get; private set; }
@@ -134,7 +136,7 @@ public class LightingScenarios : MonoBehaviour
             if (use) pool[i].transform.position = sorted[i].LightPosition;
         }
         for (int i = 0; i < sorted.Count; i++)
-            sorted[i].SetParticles(i < particleTorches && (sorted[i].LightPosition - p).sqrMagnitude < 20f * 20f);
+            sorted[i].SetParticles(i < particleTorches && (sorted[i].LightPosition - p).sqrMagnitude < emberRange * emberRange);
     }
 
     public int ActiveRealtimeLights

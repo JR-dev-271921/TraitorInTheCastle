@@ -92,8 +92,10 @@ public static class BuildCastle
             ("Gatehouse",    -8, -46,  10, -32, cobble, stone),
             ("Watchtower",  -24, -80, -10, -68, Mat("TowerFloor", new Color(0.46f, 0.44f, 0.42f)), stone),
         };
+        roomRects.Clear();
         foreach (var r in roomDefs)
         {
+            roomRects[r.name] = new Rect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
             Paint(r.name, r.x0, r.z0, r.x1, r.z1, r.floor, r.wall, true, 10f);
             AddArea(castle, r.name, new Vector3((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2), new Vector3(r.x1 - r.x0, 4, r.z1 - r.z0), true);
         }
@@ -227,6 +229,7 @@ public static class BuildCastle
         var floors = new GameObject("Floors").transform; floors.SetParent(castle);
         var walls = new GameObject("Walls").transform; walls.SetParent(castle);
         var torches = new GameObject("Torches").transform; torches.SetParent(castle);
+        kitRuns.Clear();
 
         // Floors: greedy rectangles per region.
         var used = new bool[NX, NZ];
@@ -248,6 +251,16 @@ public static class BuildCastle
                 for (int a = i; a <= i1; a++) for (int b = j; b <= j1; b++) used[a, b] = true;
                 float x0 = MinX + i * Cell, x1 = MinX + (i1 + 1) * Cell, z0 = MinZ + j * Cell, z1 = MinZ + (j1 + 1) * Cell;
                 var reg = regions[r - 1];
+                if (KitRooms.Contains(reg.name))
+                {
+                    // Kit floor tiles are the visuals; keep the greybox slab only as the walkable collider.
+                    var fc = Box(floors, "Floor Collider " + reg.name, new Vector3((x0 + x1) / 2, FloorBottom / 2, (z0 + z1) / 2),
+                        new Vector3(x1 - x0, -FloorBottom, z1 - z0), reg.floor);
+                    Object.DestroyImmediate(fc.GetComponent<MeshRenderer>());
+                    Object.DestroyImmediate(fc.GetComponent<MeshFilter>());
+                    fc.isStatic = true;
+                    continue;
+                }
                 var f = Box(floors, "Floor " + reg.name, new Vector3((x0 + x1) / 2, FloorBottom / 2, (z0 + z1) / 2),
                     new Vector3(x1 - x0, -FloorBottom, z1 - z0), reg.floor);
                 f.isStatic = true;
@@ -272,6 +285,12 @@ public static class BuildCastle
                     i++;
                 }
                 float z = MinZ + j * Cell, x0 = MinX + start * Cell - WallT / 2, x1 = MinX + i * Cell + WallT / 2;
+                if (KitRooms.Contains(regions[floorReg - 1].name))
+                {
+                    kitRuns.Add(new KitRun { alongX = true, c = z, a = x0 + WallT / 2, b = x1 - WallT / 2,
+                        toFloor = floorBelow ? Vector3.back : Vector3.forward, side = floorBelow ? 0 : 1 });
+                    continue;
+                }
                 MakeWall(walls, new Vector3((x0 + x1) / 2, 0, z), new Vector3(x1 - x0, 0, WallT), regions[floorReg - 1].wall);
                 TorchesAlong(torches, new Vector3(x0 + WallT / 2, 0, z), Vector3.right, x1 - x0 - WallT,
                     floorBelow ? Vector3.back : Vector3.forward, floorBelow ? 0 : 1);
@@ -296,12 +315,159 @@ public static class BuildCastle
                     j++;
                 }
                 float x = MinX + i * Cell, z0 = MinZ + start * Cell - WallT / 2, z1 = MinZ + j * Cell + WallT / 2;
+                if (KitRooms.Contains(regions[floorReg - 1].name))
+                {
+                    kitRuns.Add(new KitRun { alongX = false, c = x, a = z0 + WallT / 2, b = z1 - WallT / 2,
+                        toFloor = floorLeft ? Vector3.left : Vector3.right, side = floorLeft ? 2 : 3 });
+                    continue;
+                }
                 MakeWall(walls, new Vector3(x, 0, (z0 + z1) / 2), new Vector3(WallT, 0, z1 - z0), regions[floorReg - 1].wall);
                 TorchesAlong(torches, new Vector3(x, 0, z0 + WallT / 2), Vector3.forward, z1 - z0 - WallT,
                     floorLeft ? Vector3.left : Vector3.right, floorLeft ? 2 : 3);
             }
         }
+        BuildKit(castle, walls, torches, floors);
     }
+
+    // ---------------- Castle kit (Courtyard + Gatehouse) ----------------
+
+    /// <summary>Rooms dressed with the Blender castle kit (Assets/Prefabs/CastleKit) instead of greybox boxes.</summary>
+    static readonly HashSet<string> KitRooms = new HashSet<string> { "Courtyard", "Gatehouse" };
+    static readonly Dictionary<string, Rect> roomRects = new Dictionary<string, Rect>();
+    const float KitHalfT = 0.3f;     // kit walls are 0.6 m thick, centred on the grid line
+    const float KitGateZ = -46f;     // Gatehouse south (moat) wall: wide archway + portcullis
+
+    struct KitRun { public bool alongX; public float c, a, b; public Vector3 toFloor; public int side; }
+    static readonly List<KitRun> kitRuns = new List<KitRun>();
+
+    /// <summary>Wide archways: (along X, wall line, start). The Gate Passage ends and the Gatehouse gate.</summary>
+    static readonly (float c, float a)[] KitArchways = { (-20f, -2f), (-32f, -2f), (KitGateZ, -2f) };
+    const float ArchW = 6f;
+
+    static GameObject KitPrefab(string n) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/CastleKit/{n}.prefab");
+
+    static GameObject KitInstance(string n, Transform parent, Vector3 pos, float yaw, Vector3? scale = null)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(KitPrefab(n), parent);
+        go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
+        if (scale.HasValue) go.transform.localScale = scale.Value;
+        return go;
+    }
+
+    static bool InKitOpening(Vector3 p)
+    {
+        foreach (var (c, a) in KitArchways)
+            if (Mathf.Abs(p.z - c) < 0.6f && p.x > a - 0.6f && p.x < a + ArchW + 0.6f) return true;
+        return false;
+    }
+
+    /// <summary>Wall torch from the kit: iron sconce + the reusable Fire prefab (night only).</summary>
+    static void KitTorch(Transform parent, Vector3 wallPoint, Vector3 outward, float range)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(KitPrefab("Torch_Sconce"), parent);
+        go.name = "Torch";
+        go.transform.SetPositionAndRotation(wallPoint + Vector3.up * 1.42f, Quaternion.LookRotation(outward));
+        var sc = go.GetComponentInChildren<TorchSconce>(true);
+        sc.bakedLight.range = range;
+        dynamicObjects.Add(sc.flame);
+        dynamicObjects.Add(sc.fire.gameObject);
+    }
+
+    static void BuildKit(Transform castle, Transform walls, Transform torches, Transform floors)
+    {
+        var kitRoot = new GameObject("Castle Kit").transform; kitRoot.SetParent(castle);
+        var foundationMat = Mat("Stone", new Color(0.52f, 0.5f, 0.47f));
+
+        // ---- Floors: 4 m flagstone tiles over each kit room (edge tiles scaled to fit).
+        foreach (var name in KitRooms)
+        {
+            var r = roomRects[name];
+            var t = new GameObject("Floor " + name).transform; t.SetParent(kitRoot);
+            for (float x = r.xMin; x < r.xMax - 0.01f; x += 4f)
+                for (float z = r.yMin; z < r.yMax - 0.01f; z += 4f)
+                {
+                    float w = Mathf.Min(4f, r.xMax - x), d = Mathf.Min(4f, r.yMax - z);
+                    var tile = KitInstance("Floor_Stone", t, new Vector3(x, 0, z), 0f, new Vector3(w / 4f, 1f, d / 4f));
+                    foreach (var c in tile.GetComponents<Collider>()) Object.DestroyImmediate(c); // greybox slab is the collider
+                }
+        }
+
+        // ---- Walls
+        var wt = new GameObject("Walls").transform; wt.SetParent(kitRoot);
+        Vector2 P(KitRun k, float v) => k.alongX ? new Vector2(v, k.c) : new Vector2(k.c, v);
+        var trimA = new float[kitRuns.Count]; var trimB = new float[kitRuns.Count];
+
+        // Corners: an X-run and a Z-run sharing an end point, both long enough for the 4 m corner arms.
+        for (int i = 0; i < kitRuns.Count; i++)
+        {
+            var kx = kitRuns[i];
+            if (!kx.alongX || kx.b - kx.a < 3.99f) continue;
+            foreach (bool atStart in new[] { true, false })
+            {
+                var e = P(kx, atStart ? kx.a : kx.b);
+                for (int j = 0; j < kitRuns.Count; j++)
+                {
+                    var kz = kitRuns[j];
+                    if (kz.alongX || kz.b - kz.a < 3.99f) continue;
+                    bool zStart = (P(kz, kz.a) - e).sqrMagnitude < 1e-4f, zEnd = (P(kz, kz.b) - e).sqrMagnitude < 1e-4f;
+                    if (!zStart && !zEnd) continue;
+                    int dX = atStart ? 1 : -1, dZ = zStart ? 1 : -1;
+                    float yaw = dX > 0 ? (dZ > 0 ? 0f : 90f) : (dZ > 0 ? 270f : 180f);
+                    KitInstance("Wall_Corner", wt, new Vector3(e.x, 0, e.y), yaw);
+                    if (atStart) trimA[i] = 4f; else trimB[i] = 4f;
+                    if (zStart) trimA[j] = 4f; else trimB[j] = 4f;
+                }
+            }
+        }
+
+        void Fill(KitRun k, float s, float e)
+        {
+            float yaw = k.alongX ? 0f : -90f;
+            Vector3 At(float v) => k.alongX ? new Vector3(v, 0, k.c) : new Vector3(k.c, 0, v);
+            float len = e - s;
+            if (len < 0.05f) return;
+            int n = Mathf.FloorToInt((len + 0.01f) / 4f);
+            float v0 = s;
+            for (int q = 0; q < n; q++, v0 += 4f) KitInstance("Wall_Straight", wt, At(v0), yaw);
+            float rem = e - v0;
+            if (rem > 0.05f) KitInstance("Wall_Short", wt, At(v0), yaw, new Vector3(rem / 2f, 1f, 1f)); // 2 m exactly on this grid
+        }
+
+        for (int i = 0; i < kitRuns.Count; i++)
+        {
+            var k = kitRuns[i];
+            float s = k.a + trimA[i], e = k.b - trimB[i];
+            // Split around a wide archway that sits inside this run.
+            float cut0 = float.NaN;
+            if (k.alongX)
+                foreach (var (c, a) in KitArchways)
+                    if (Mathf.Abs(c - k.c) < 0.01f && a >= s - 0.01f && a + ArchW <= e + 0.01f) cut0 = a;
+            if (!float.IsNaN(cut0)) { Fill(k, s, cut0); Fill(k, cut0 + ArchW, e); }
+            else Fill(k, s, e);
+
+            // Foundation below the floor (the kit walls start at y=0; outside there is only the moat).
+            float len = k.b - k.a + 2 * KitHalfT, mid = (k.a + k.b) / 2;
+            var fnd = Box(wt, "Foundation", k.alongX ? new Vector3(mid, FloorBottom / 2, k.c) : new Vector3(k.c, FloorBottom / 2, mid),
+                k.alongX ? new Vector3(len, -FloorBottom, 0.58f) : new Vector3(0.58f, -FloorBottom, len), foundationMat);
+            Object.DestroyImmediate(fnd.GetComponent<Collider>());
+
+            var start = k.alongX ? new Vector3(k.a, 0, k.c) : new Vector3(k.c, 0, k.a);
+            TorchesAlong(torches, start, k.alongX ? Vector3.right : Vector3.forward, k.b - k.a, k.toFloor, k.side, kit: true);
+        }
+
+        // Wide archways (the two Gate Passage ends are open gaps in the grid, the gate is inside a run).
+        foreach (var (c, a) in KitArchways)
+        {
+            KitInstance("Wall_Archway_Wide", wt, new Vector3(a, 0, c), 0f);
+            if (c != KitGateZ)
+            {
+                var fnd = Box(wt, "Foundation", new Vector3(a + ArchW / 2, FloorBottom / 2, c), new Vector3(ArchW, -FloorBottom, 0.58f), foundationMat);
+                Object.DestroyImmediate(fnd.GetComponent<Collider>());
+            }
+        }
+        Debug.Log($"[Build] castle kit: {kitRuns.Count} wall runs in {string.Join(", ", KitRooms)}");
+    }
+
 
     static void MakeWall(Transform parent, Vector3 center, Vector3 size, Material m)
     {
@@ -312,7 +478,7 @@ public static class BuildCastle
     }
 
     /// <summary>Torches along a wall run, on the floor side. Corridors get sparse torches with dark gaps.</summary>
-    static void TorchesAlong(Transform parent, Vector3 start, Vector3 dir, float length, Vector3 toFloor, int side)
+    static void TorchesAlong(Transform parent, Vector3 start, Vector3 dir, float length, Vector3 toFloor, int side, bool kit = false)
     {
         // Which region is on the floor side of the run's midpoint?
         var mid = start + dir * (length / 2) + toFloor * 0.3f;
@@ -326,7 +492,12 @@ public static class BuildCastle
             var p = start + dir * d;
             // Only on real wall (the cell on the far side is empty) and on this region's floor.
             if (RegionAt(p + toFloor * 0.3f) != reg || RegionAt(p - toFloor * 0.3f) != 0) continue;
-            Torch(parent, p + toFloor * (WallT / 2 + 0.12f), toFloor, r.room ? 8f : 5f);
+            if (kit)
+            {
+                if (InKitOpening(p)) continue;
+                KitTorch(parent, p + toFloor * KitHalfT, toFloor, r.room ? 8f : 5f);
+            }
+            else Torch(parent, p + toFloor * (WallT / 2 + 0.12f), toFloor, r.room ? 8f : 5f);
         }
     }
 
@@ -589,11 +760,11 @@ public static class BuildCastle
 
         // ---------- Courtyard ----------
         var cy = G("Courtyard Props");
-        Prim(cy, "Well Ring", PrimitiveType.Cylinder, new Vector3(0, 0.5f, 0), new Vector3(3.2f, 0.5f, 3.2f), stone);
-        Prim(cy, "Well Water", PrimitiveType.Cylinder, new Vector3(0, 0.62f, 0), new Vector3(2.6f, 0.4f, 2.6f), Mat("DeepWater", new Color(0.02f, 0.05f, 0.08f)), collider: false);
-        Box(cy, "Well Post L", new Vector3(-1.5f, 1.6f, 0), new Vector3(0.2f, 2.2f, 0.2f), wood).GetComponent<Collider>().enabled = false;
-        Box(cy, "Well Post R", new Vector3(1.5f, 1.6f, 0), new Vector3(0.2f, 2.2f, 0.2f), wood).GetComponent<Collider>().enabled = false;
-        Box(cy, "Well Roof", new Vector3(0, 2.9f, 0), new Vector3(3.6f, 0.2f, 2f), darkWood).GetComponent<Collider>().enabled = false;
+        // Hero well from the castle kit (also the secret-passage exit; its water surface is at y=0.68).
+        var wellGo = KitInstance("Well_Courtyard", cy, Vector3.zero, 0f);
+        // Keep the NavMesh off the well (no islands on its roof or inside the ring).
+        var wellNav = wellGo.AddComponent<NavMeshModifierVolume>();
+        wellNav.center = new Vector3(0, 1.5f, 0); wellNav.size = new Vector3(3.6f, 5f, 3.6f); wellNav.area = 1; // Not Walkable
         Cart(cy, new Vector3(-14, 0, 12), 20f, wood, darkWood, hay);
         Cart(cy, new Vector3(14, 0, -11), -35f, wood, darkWood, cloth);
         Box(cy, "Crate", new Vector3(17, 0.6f, 15), Vector3.one * 1.2f, wood);
@@ -814,11 +985,8 @@ public static class BuildCastle
 
         // ---------- Gatehouse ----------
         var ga = G("Gatehouse Props");
-        var port = new GameObject("Portcullis").transform; port.SetParent(ga);
-        for (float x = -2f; x <= 4.01f; x += 0.5f)
-            Box(port, "Portcullis Bar", new Vector3(x, 1.7f, -45.6f), new Vector3(0.12f, 3.4f, 0.12f), iron).GetComponent<Collider>().enabled = false;
-        for (float y = 0.4f; y < 3.4f; y += 0.7f)
-            Box(port, "Portcullis Rail", new Vector3(1, y, -45.6f), new Vector3(6.2f, 0.1f, 0.12f), iron).GetComponent<Collider>().enabled = false;
+        // Kit portcullis sits in the wide archway of the south (moat) wall.
+        KitInstance("Gate_Portcullis", ga, new Vector3(1f, 0f, KitGateZ), 0f).name = "Portcullis";
         Box(ga, "Guard Post", new Vector3(7, 1.2f, -36), new Vector3(2.2f, 2.4f, 2.2f), darkWood);
         Box(ga, "Guard Post Roof", new Vector3(7, 2.6f, -36), new Vector3(2.8f, 0.3f, 2.8f), red).GetComponent<Collider>().enabled = false;
         foreach (var bp in new[] { new Vector3(-5, 0, -36), new Vector3(-5, 0, -43.5f) })
@@ -1084,7 +1252,7 @@ public static class BuildCastle
         gm.greatBell = GameObject.Find("GreatBell").transform;
         var center = new GameObject("MeetingCenter"); center.transform.position = new Vector3(0, 0, 47);
         gm.meetingCenter = center.transform; gm.meetingRadius = 6.5f;
-        var throwPt = new GameObject("MoatThrowPoint"); throwPt.transform.position = new Vector3(1, WallH + 0.05f, -46.3f);
+        var throwPt = new GameObject("MoatThrowPoint"); throwPt.transform.position = new Vector3(1, 4.3f, -46.3f); // top of the Gatehouse archway
         var landPt = new GameObject("MoatLandingPoint"); landPt.transform.position = new Vector3(1, WaterY, -55f);
         gm.moatThrowPoint = throwPt.transform; gm.moatLandingPoint = landPt.transform;
         gm.moatCamera = moatCam;
@@ -1283,6 +1451,25 @@ public static class BuildCastle
         while (Lightmapping.isRunning && sw.Elapsed.TotalMinutes < 30)
             await System.Threading.Tasks.Task.Delay(1000);
         if (Lightmapping.isRunning) return "bake still running after 30 min";
+        return Capture(which) + $" (bake {sw.Elapsed.TotalSeconds:F0}s)";
+    }
+
+    /// <summary>Starts a scenario bake and returns at once (poll Lightmapping.isRunning, then call Capture).</summary>
+    public static string StartBake(string which)
+    {
+        var tod = which == "Night" ? TimeOfDay.Night : TimeOfDay.Day;
+        OpenCastle();
+        SetupLightingSettings();
+        PrepareScenario(tod);
+        return Lightmapping.BakeAsync() ? $"{tod} bake started" : "BakeAsync refused to start";
+    }
+
+    /// <summary>Copies the finished bake's lightmaps/probes into Assets/Lighting/{which}.</summary>
+    public static string Capture(string which)
+    {
+        var tod = which == "Night" ? TimeOfDay.Night : TimeOfDay.Day;
+        if (Lightmapping.isRunning) return "bake still running";
+        var sw = System.Diagnostics.Stopwatch.StartNew();
 
         // Copy the baked lightmaps out of the scene's lighting folder so the next bake doesn't overwrite them.
         string dir = $"Assets/Lighting/{tod}";
