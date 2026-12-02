@@ -124,15 +124,25 @@ Chapel (CH), Herb Garden (HG), Stables (ST), Gatehouse (GA), Watchtower (WT), co
 | AR_WeaponRack, AR_RoundShields, AR_ArmourStand, AR_TargetDummy | AR | | < 600 | modeled (prefab ready) |
 | AR_Grindstone | AR | **task station** Sharpen the Sword: spinning wheel part (`_Wheel`) | < 600 | modeled (prefab ready) |
 
-## Batch 5: Dungeon + Chapel + Herb Garden + Stables + Gatehouse + Watchtower (**proposal: no sheet**)
-| Room | Props | Status |
-|---|---|---|
-| Dungeon | cell bars, chains + wall shackles (task station), straw bed, bones, rats' hole, cracked stone wall (secret passage), bucket | todo |
-| Chapel | pews, altar + candles, bell rope + bells (task station), stained glass (Batch 1), lectern, statue | todo |
-| Herb Garden | herb beds + watering spot (task station), **pond** (secret passage), garden fence, arch trellis, beehive, scarecrow | todo |
-| Stables | stalls, hay racks, saddles, horseshoe anvil (task station), water trough, haystacks | todo |
-| Gatehouse | portcullis winch (task station), guard stools, weapon stand, braziers | todo |
-| Watchtower | flagpole + banner (task station), spyglass stand, crates, spiral stair (Batch 1) | todo |
+## Batch 5: Dungeon + Chapel + Herb Garden + Stables + Gatehouse + Watchtower (designed in the sheet style; no concept sheet)
+Reused rather than rebuilt: KI_Bucket, CY_Crates, CY_WaterTrough, CY_Haystack, Arch_Stairs_Spiral, Arch_Wall_StainedGlass, Arch_Gate_Iron.
+| Prop | Room | Notes | Budget | Status |
+|---|---|---|---|---|
+| DU_CellBars | DU | cell door is a hinged part (`_Door`) | < 600 | modeled (prefab ready) |
+| DU_WallShackles | DU | **task station** Oil the Chains: chains, shackles, oil can | < 1,500 | modeled (prefab ready) |
+| DU_StrawBed, DU_Bones, DU_Cobweb | DU | | < 300 | modeled (prefab ready) |
+| DU_CrackedWall | DU | **secret passage**: the cracked slab swings back (`_Door`) | < 300 | modeled (prefab ready) |
+| CH_Pew, CH_Altar, CH_Lectern, CH_Statue | CH | | < 600 | modeled (prefab ready) |
+| CH_BellFrame | CH | **task station** Ring the Chapel Bells: swinging bells part (`_Bells`) + pull rope | < 600 | modeled (prefab ready) |
+| HG_HerbBed | HG | **task station** Water the Herbs: raised bed + watering can | < 1,500 | modeled (prefab ready) |
+| HG_Pond | HG | **secret passage** entrance: stone rim, lily pads, reeds | < 1,500 | modeled (prefab ready) |
+| HG_Fence, HG_Trellis, HG_Beehive, HG_Scarecrow | HG | | < 1,500 | modeled (prefab ready) |
+| ST_Stall, ST_HayRack, ST_Saddle | ST | | < 600 | modeled (prefab ready) |
+| ST_FarrierStand | ST | **task station** Nail the Horseshoe | < 600 | modeled (prefab ready) |
+| GA_PortcullisWinch | GA | **task station** Raise the Portcullis: spinning wheel part (`_Wheel`) + chain | < 600 | modeled (prefab ready) |
+| GA_GuardStool, GA_SpearStand, GA_Brazier (Fire socket) | GA | | < 300 | modeled (prefab ready) |
+| WT_Flagpole | WT | **task station** Raise the Banner: banner part (`_Banner`) slides up the pole | < 300 | modeled (prefab ready) |
+| WT_Spyglass | WT | | < 300 | modeled (prefab ready) |
 
 ## Batch 6: Gameplay + living details + Victory Ceremony (**proposal: no sheet**)
 | Group | Props | Status |
