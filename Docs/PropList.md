@@ -109,13 +109,20 @@ Chapel (CH), Herb Garden (HG), Stables (ST), Gatehouse (GA), Watchtower (WT), co
 | KI13 | Broom | 0.5 × 0.4 × 1.5 | KI, ST | < 300 | modeled (prefab ready) |
 | KI14 | Wooden Bucket | 0.5 × 0.5 × 0.6 | KI, CY, ST | < 300 | modeled (prefab ready) |
 
-## Batch 4: Library + Treasury + Forge + Armoury (**proposal: no sheet**)
-| Room | Props | Status |
-|---|---|---|
-| Library | bookshelf (also the secret-passage version), reading desk + scroll and quill (task station), globe, book piles, ladder, candle stand | todo |
-| Treasury | gold coin piles, treasure chests (open/closed), counting table + scales (task station), gem sacks, crown pedestal, iron gate (Batch 1) | todo |
-| Forge | anvil, forge hearth + bellows (task station), quench barrel, tool rack, sword rack, coal pile, chimney (Batch 1) | todo |
-| Armoury | weapon racks (swords, spears), shield wall, armour stands, sharpening grindstone (task station), target dummy | todo |
+## Batch 4: Library + Treasury + Forge + Armoury (designed in the sheet style; no concept sheet)
+| Prop | Room | Notes | Budget | Status |
+|---|---|---|---|---|
+| LI_Bookshelf | LI | 4 shelves of painted books | < 600 | modeled (prefab ready) |
+| LI_BookshelfSecret | LI | secret passage: the whole shelf swings on its left hinge (`_Door`), lever book | < 600 | modeled (prefab ready) |
+| LI_ReadingDesk | LI | **task station** Copy the Scroll: scroll, ink, quill, candle | < 600 | modeled (prefab ready) |
+| LI_Globe, LI_BookPiles, LI_Ladder, LI_CandleStand | LI | | < 600 | modeled (prefab ready) |
+| TR_CoinPiles, TR_GemSacks, TR_CrownPedestal | TR | | < 600 | modeled (prefab ready) |
+| TR_ChestClosed, TR_ChestOpen | TR | lid is a hinged part (`_Lid`) | < 300 | modeled (prefab ready) |
+| TR_CountingTable | TR | **task station** Count the Coins: scales, coin stacks, ledger | < 600 | modeled (prefab ready) |
+| FO_Anvil, FO_QuenchBarrel, FO_ToolRack, FO_CoalPile | FO | | < 600 | modeled (prefab ready) |
+| FO_ForgeHearth | FO | **task station** Pump the Bellows: Fire socket, glowing embers, bellows part (`_Bellows`) | < 1,500 | modeled (prefab ready) |
+| AR_WeaponRack, AR_RoundShields, AR_ArmourStand, AR_TargetDummy | AR | | < 600 | modeled (prefab ready) |
+| AR_Grindstone | AR | **task station** Sharpen the Sword: spinning wheel part (`_Wheel`) | < 600 | modeled (prefab ready) |
 
 ## Batch 5: Dungeon + Chapel + Herb Garden + Stables + Gatehouse + Watchtower (**proposal: no sheet**)
 | Room | Props | Status |
