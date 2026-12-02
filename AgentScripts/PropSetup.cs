@@ -22,12 +22,13 @@ public static class PropSetup
 
     public static string Batch1()
     {
-        var mat = AtlasMaterial("M_ArchTrim", "Arch_Trim", 1024);
-        return Batch("Batch1_Architecture", mat, isArchitecture: true);
+        var mat = AtlasMaterial("M_ArchTrim", "Arch_Trim", 1024, 2.5f);
+        var flat = AtlasMaterial("M_ArchTrim_Flat", "Arch_Trim", 1024, 0f);     // floors + carpets: no outline at tile seams
+        return Batch("Batch1_Architecture", mat, flat);
     }
 
     // ------------------------------------------------------------------ material + textures
-    static Material AtlasMaterial(string name, string tex, int maxSize)
+    static Material AtlasMaterial(string name, string tex, int maxSize, float outline)
     {
         Directory.CreateDirectory(MatDir);
         foreach (var suf in new[] { "Albedo", "Emission" })
@@ -37,6 +38,7 @@ public static class PropSetup
             if (ti == null) continue;
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = true;
+            ti.alphaSource = TextureImporterAlphaSource.FromInput; ti.alphaIsTransparency = false;   // a = 0.5 marks glow
             ti.mipmapEnabled = true;
             ti.isReadable = false;
             ti.anisoLevel = 2;
@@ -50,28 +52,21 @@ public static class PropSetup
         }
         string mp = $"{MatDir}/{name}.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
-        if (!m) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, mp); }
-        m.shader = Shader.Find("Universal Render Pipeline/Lit");
+        var shader = Shader.Find("TITC/ToonProp");
+        if (!m) { m = new Material(shader); AssetDatabase.CreateAsset(m, mp); }
+        m.shader = shader;
         m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{tex}_Albedo.png"));
         m.SetColor("_BaseColor", Color.white);
-        m.SetFloat("_Smoothness", 0.12f);
-        m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
-        m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-        var em = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{tex}_Emission.png");
-        if (em)
-        {
-            m.SetTexture("_EmissionMap", em);
-            m.SetColor("_EmissionColor", Color.white * 1.2f);
-            m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-        }
+        m.SetFloat("_OutlineWidth", outline);
+        m.SetFloat("_ShadeStrength", 0.3f);
+        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
         m.enableInstancing = true;
         EditorUtility.SetDirty(m);
         return m;
     }
 
     // ------------------------------------------------------------------ models + prefabs
-    static string Batch(string batch, Material mat, bool isArchitecture)
+    static string Batch(string batch, Material mat, Material flat)
     {
         string modelDir = $"Assets/Models/Props/{batch}";
         string prefabDir = $"Assets/Prefabs/Props/{batch}";
@@ -98,7 +93,7 @@ public static class PropSetup
             int tris = 0;
             foreach (var r in inst.GetComponentsInChildren<MeshRenderer>(true))
             {
-                r.sharedMaterial = mat;
+                r.sharedMaterial = name.Contains("Floor_") || name.Contains("Carpet") ? flat : mat;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 r.receiveShadows = true;
                 var mf = r.GetComponent<MeshFilter>();

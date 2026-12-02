@@ -11,7 +11,7 @@ PrefabInstance:
     - target: {fileID: -9169036632235034519, guid: 398a3b16a27c11c4197b6440c87ddca5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 924bf8dfcc5e5144a822836ff6f91ccb, type: 2}
+      objectReference: {fileID: 2100000, guid: 9b6080c13657c514f96fa3a36fc88f0e, type: 2}
     - target: {fileID: -8836878528574067957, guid: 398a3b16a27c11c4197b6440c87ddca5, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 87
@@ -67,7 +67,7 @@ PrefabInstance:
     - target: {fileID: 3080635568530188997, guid: 398a3b16a27c11c4197b6440c87ddca5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 924bf8dfcc5e5144a822836ff6f91ccb, type: 2}
+      objectReference: {fileID: 2100000, guid: 9b6080c13657c514f96fa3a36fc88f0e, type: 2}
     - target: {fileID: 4742473837712756890, guid: 398a3b16a27c11c4197b6440c87ddca5, type: 3}
       propertyPath: m_LODs.Array.data[0].screenRelativeHeight
       value: 0.12

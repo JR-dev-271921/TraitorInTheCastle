@@ -74,6 +74,7 @@ MonoBehaviour:
   idleState: Idle
   runSpeed: 4.6
   crossFade: 0.12
+  speedMultiplier: 1
 --- !u!1001 &7090021045263483517
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -84,15 +85,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: ad6c05a30bf6e964495a9155a7caadbe, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.3
+      value: 0.7432433
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad6c05a30bf6e964495a9155a7caadbe, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.3
+      value: 0.7432433
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad6c05a30bf6e964495a9155a7caadbe, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.3
+      value: 0.7432433
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ad6c05a30bf6e964495a9155a7caadbe, type: 3}
       propertyPath: m_LocalPosition.x

@@ -154,6 +154,7 @@ public class CeremonyDirector : MonoBehaviour
     {
         var go = Instantiate(knightPrefab, propsRoot ? propsRoot.parent : null);
         go.name = "Knight " + k.name;
+        KnightSize.Enlarge(go);                               // the ceremony is staged around the old 1.92 m knight
         var a = new CeremonyActor { data = k, t = go.transform, seed = Random.value * 100f };
         a.cust = go.GetComponent<CharacterCustomizer>();
         a.anim = go.GetComponentInChildren<KnightAnimator>();

@@ -127,6 +127,7 @@ public class HomeScreen : MonoBehaviour
     CharacterCustomizer Spawn(Transform slot, Color color, string helmet, string top, string bottom, string item, string idleState = KnightAnimator.Idle)
     {
         var k = Instantiate(knightPrefab, slot.position, slot.rotation, slot);
+        KnightSize.Enlarge(k);                                // menus are staged around the old 1.92 m knight
         k.transform.localScale = Vector3.one;
         var c = k.GetComponent<CharacterCustomizer>();
         c.helmet = helmet; c.top = top; c.bottom = bottom; c.item = item;

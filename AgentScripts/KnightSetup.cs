@@ -22,7 +22,7 @@ public static class KnightSetup
     public const string ControllerPath = "Assets/Animations/Knight.controller";
     public const string LibraryPath = "Assets/Prefabs/Characters/CosmeticLibrary.asset";
     public const string PrefabPath = "Assets/Prefabs/Characters/SalletKnight.prefab";
-    public const float ModelScale = 1.3f;   // knight helmet top ~1.9 m, close to the old 1.9 m capsule
+    public const float ModelScale = 1.1f / 1.48f;   // knight helmet top 1.1 m (art pass; was 1.3 = 1.92 m)
 
     public static readonly string[] Clips =
         { "Idle", "Walk", "Run", "DoTask", "KnockedOut", "Wave", "Cheer", "Tremble", "SitOnThrone",

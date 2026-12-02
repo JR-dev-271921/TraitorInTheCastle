@@ -95,7 +95,7 @@ public class Character : MonoBehaviour
         {
             nameLabel.text = displayName + "\n(knocked out)";
             nameLabel.color = new Color(1f, 0.55f, 0.55f);
-            nameLabel.transform.position = transform.position + Vector3.up * 1.2f;
+            nameLabel.transform.position = transform.position + Vector3.up * 0.8f;
         }
     }
 

@@ -59,11 +59,11 @@ PrefabInstance:
     - target: {fileID: -4573923322461655545, guid: 5e47a83dc13b23547a56bda457fd4f50, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 924bf8dfcc5e5144a822836ff6f91ccb, type: 2}
+      objectReference: {fileID: 2100000, guid: 9b6080c13657c514f96fa3a36fc88f0e, type: 2}
     - target: {fileID: -250795962946598079, guid: 5e47a83dc13b23547a56bda457fd4f50, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 924bf8dfcc5e5144a822836ff6f91ccb, type: 2}
+      objectReference: {fileID: 2100000, guid: 9b6080c13657c514f96fa3a36fc88f0e, type: 2}
     - target: {fileID: 919132149155446097, guid: 5e47a83dc13b23547a56bda457fd4f50, type: 3}
       propertyPath: m_Name
       value: Arch_Floor_Stone

@@ -1317,7 +1317,7 @@ public static class BuildCastle
             bot.transform.SetParent(bots.transform, true);
             var agent = bot.AddComponent<NavMeshAgent>();
             agent.speed = 3.6f; agent.angularSpeed = 720f; agent.acceleration = 14f;
-            agent.radius = 0.4f; agent.height = 2f; agent.stoppingDistance = 0.3f;
+            agent.radius = 0.3f; agent.height = 1.15f; agent.stoppingDistance = 0.3f;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
             bot.AddComponent<BotBrain>();
         }
@@ -1344,7 +1344,7 @@ public static class BuildCastle
         vcam.Follow = target; vcam.LookAt = target; vcam.Priority = 10;
         var lens = vcam.Lens; lens.FieldOfView = 48f; lens.FarClipPlane = 400f; vcam.Lens = lens;
         var follow = vcamGo.AddComponent<CinemachineFollow>();
-        follow.FollowOffset = new Vector3(0, 8.5f, -10f);   // ~40° pitch: the whole knight reads, not just the helmet
+        follow.FollowOffset = new Vector3(0, 5.8f, -6.8f);   // ~40° pitch, closer for the 1.1 m knight
         var ts = follow.TrackerSettings; ts.BindingMode = BindingMode.WorldSpace; ts.PositionDamping = new Vector3(0.3f, 0.3f, 0.3f);
         follow.TrackerSettings = ts;
         vcamGo.AddComponent<CinemachineRotationComposer>().Damping = Vector2.zero;
@@ -1424,7 +1424,7 @@ public static class BuildCastle
         if (!isPlayer) cust.Randomize(new System.Random(displayName.GetHashCode()), 0.65f);
         var camTarget = new GameObject("CamTarget").transform; camTarget.SetParent(root.transform); camTarget.position = pos + Vector3.up * 1.2f;
 
-        var tm = Candy.NameTag(root.transform, isPlayer ? "You" : displayName, Color.white, new Vector3(0, 2.65f, 0), 4f);
+        var tm = Candy.NameTag(root.transform, isPlayer ? "You" : displayName, Color.white, new Vector3(0, 1.55f, 0), 3.2f);
 
         var ch = root.AddComponent<Character>();
         ch.displayName = displayName; ch.color = color; ch.isPlayer = isPlayer;
@@ -1440,7 +1440,7 @@ public static class BuildCastle
         if (isPlayer)
         {
             var cc = root.AddComponent<CharacterController>();
-            cc.center = Vector3.up * 1f; cc.height = 2f; cc.radius = 0.4f; cc.stepOffset = 0.3f;
+            cc.center = Vector3.up * 0.58f; cc.height = 1.15f; cc.radius = 0.3f; cc.stepOffset = 0.25f;
             root.AddComponent<PlayerController>();
         }
         return root;
