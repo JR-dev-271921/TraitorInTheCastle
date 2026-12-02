@@ -1,0 +1,136 @@
+# Prop List: Art Pass
+
+Status: `todo`, `modeled` (built in Blender, compare image saved), or `in-game` (FBX + prefab + placed in the castle).
+Sizes come from the concept sheets (W × D × H, metres). Budgets are triangles for LOD0. Every prop gets an LOD1 at
+about 40 %, and big pieces also get an LOD2.
+
+## Reference images (Doc/Reference/)
+| Image | Contents |
+|---|---|
+| `props/Sheet 1 HQ · Castle Architecture Kit (enhanced).png` | 26 architecture pieces + materials + modelling notes (**used for Batch 1**) |
+| `props/Sheet 1 · Castle Architecture Kit.png` | Older Sheet 1. Same pieces, but the stone and wooden stairs differ (HQ version wins) |
+| `props/Sheet 2 · Courtyard.png` | 14 courtyard props |
+| `props/Sheet 3 · Great Hall.png` | 13 Great Hall props |
+| `props/Sheet 4 · Kitchen.png` | 14 kitchen props |
+| `props/Component · Sallet Knight.png` | Character component (scale reference, 1 m knight) |
+| `Base_character_design.png`, `Home.png`, `Lobby.png` | Character and UI style |
+
+**Missing sheets.** There are no concept sheets for the Library, Treasury, Forge, Armoury, Dungeon, Chapel,
+Herb Garden, Stables, Gatehouse or Watchtower, or for the living details. Batches 4-6 below are a **proposal**
+built from the game's rooms and tasks, in the same style. Please confirm them or add sheets before those batches.
+
+## Room key
+Courtyard (CY), Great Hall (GH), Kitchen (KI), Library (LI), Treasury (TR), Forge (FO), Armoury (AR), Dungeon (DU),
+Chapel (CH), Herb Garden (HG), Stables (ST), Gatehouse (GA), Watchtower (WT), corridors (CO), Throne Room ceremony (TRC).
+
+## Batch 1: Architecture kit (Sheet 1 HQ). Shared 1024 trim sheet
+| # | Prop | Size W×D×H | Rooms | Budget | Status |
+|---|---|---|---|---|---|
+| 01 | Stone Wall + Battlements | 4 × 1 × 3.1 | all outer walls | < 300 | modeled (prefab ready) |
+| 02 | Wall Corner | 3 × 3 × 3.1 | all | < 300 | modeled (prefab ready) |
+| 03 | Wall with Doorway Arch | 4 × 1 × 3 | all room doors | < 300 | modeled (prefab ready) |
+| 04 | Great Hall Archway (doors + banners) | 6 × 1.2 × 5 | GH, CY | < 1,500 | modeled (prefab ready) |
+| 05 | Wall with Arched Window | 3 × 0.8 × 3 | all | < 300 | modeled (prefab ready) |
+| 06 | Wall with Stained Glass | 3 × 0.8 × 3 | CH, GH | < 300 | modeled (prefab ready) |
+| 07 | Round Tower + Cone Roof | 4 × 4 × 11 | castle corners, WT | < 2,000 | modeled (prefab ready) |
+| 08 | Square Tower | 3.5 × 3.5 × 7.8 | castle corners | < 1,500 | modeled (prefab ready) |
+| 09 | Gatehouse + Portcullis | 7 × 4 × 6 | GA | < 3,000 | modeled (prefab ready) |
+| 10 | Wooden Drawbridge | 3 × 6 × 0.4 | GA / moat | < 600 | modeled (prefab ready) |
+| 11 | Stone Stairs | 3 × 2 × 1.5 | CY, GH dais, wall walks | < 300 | modeled (prefab ready) |
+| 12 | Wooden Stairs | 3 × 1.5 × 2.2 | ST loft, LI | < 600 | modeled (prefab ready) |
+| 13 | Spiral Staircase | 2.5 × 2.5 × 4 | WT, towers | < 1,500 | modeled (prefab ready) |
+| 14 | Wall-Walk + Railing | 4 × 1.5 × 2.1 | CY battlements | < 600 | modeled (prefab ready) |
+| 15 | Stone Floor Tile | 2 × 2 × 0.2 | GH, CH, CO | < 100 | modeled (prefab ready) |
+| 16 | Wooden Plank Floor | 2 × 2 × 0.15 | LI, ST loft, GH dais | < 100 | modeled (prefab ready) |
+| 17 | Cobblestone Tile | 2 × 2 × 0.2 | CY, GA | < 100 | modeled (prefab ready) |
+| 18 | Terracotta Kitchen Tile | 2 × 2 × 0.15 | KI | < 100 | modeled (prefab ready) |
+| 19 | Red Carpet Runner | 1.5 × 4 × 0.05 | GH, TRC | < 100 | modeled (prefab ready) |
+| 20 | Stone Pillar | 1.1 × 1.1 × 3.9 | GH, CH, LI | < 300 | modeled (prefab ready) |
+| 21 | Wooden Support Beam | 2.6 × 0.4 × 3.35 | KI, ST, FO | < 300 | modeled (prefab ready) |
+| 22 | Wooden Door (closed / open) | 1.2 × 0.15 × 2.2 | room doors | < 300 | modeled (prefab ready) |
+| 23 | Iron Gate | 2.5 × 0.3 × 3.5 | DU, TR | < 600 | modeled (prefab ready) |
+| 24 | Wall Torch Sconce (lit / unlit) | 0.5 × 0.4 × 0.7 | all (Fire setup) | < 300 | modeled (prefab ready) |
+| 25 | Roof Tiles | 3 × 2 × 2.2 | KI, ST, GA, towers | < 300 | modeled (prefab ready) |
+| 26 | Chimney + Smoke | 1 × 1 × 3 | KI, FO | < 300 | modeled (prefab ready) |
+
+## Batch 2: Courtyard + nature (Sheet 2, plus nature props not on the sheet). Prop atlas `Atlas_Courtyard`
+| # | Prop | Size W×D×H | Rooms | Budget | Status |
+|---|---|---|---|---|---|
+| 01 | Stone Well (hero, secret passage) | 2.4 × 2.4 × 3.2 | CY | < 3,000 | todo |
+| 02 | Hay Cart | 2.8 × 1.2 × 1.6 | CY, ST | < 1,500 | todo |
+| 03 | Market Stall (fruit) | 2.6 × 1.4 × 2.6 | CY | < 1,500 | todo |
+| 04 | Fruit Crates | 1.6 × 1 × 0.8 | CY, KI | < 600 | todo |
+| 05 | Flower Pots | 1.4 × 0.6 × 1 | CY, HG | < 600 | todo |
+| 06 | Flower Bed + Stone Border | 2 × 1 × 0.8 | CY, HG | < 600 | todo |
+| 07 | Knight Statue | 1.2 × 1.2 × 3 | CY | < 1,500 | todo |
+| 08 | Lamp Post + Lantern (Fire setup) | 0.8 × 0.6 × 3 | CY, CO | < 600 | todo |
+| 09 | Wooden Bench | 1.8 × 0.6 × 0.9 | CY | < 600 | todo |
+| 10 | Hitching Post | 2 × 0.3 × 1.1 | CY, ST | < 600 | todo |
+| 11 | Water Trough | 1.8 × 0.7 × 0.7 | CY, ST | < 600 | todo |
+| 12 | Washing Line + Laundry | 3 × 0.3 × 2 | CY | < 600 | todo |
+| 13 | Notice Board + Posters | 1.6 × 0.4 × 2.3 | CY | < 600 | todo |
+| 14 | Chicken Coop | 1.8 × 1.4 × 1.6 | CY | < 1,500 | todo |
+| 15 | Crates (stack) *(no sheet)* | 1 × 1 × 1 | CY, KI, ST | < 300 | todo |
+| 16 | Barrels *(Sheet 4 #07, shared)* | 1.4 × 0.8 × 1 | CY, KI | < 600 | todo |
+| 17 | Haystack *(no sheet)* | 1.5 × 1.5 × 1.2 | CY, ST | < 300 | todo |
+| 18 | Low Stone Wall *(no sheet)* | 3 × 0.5 × 0.8 | CY, HG | < 300 | todo |
+| 19 | Trees (oak, pine), 2 variants *(no sheet)* | 3 × 3 × 5 | CY, HG | < 1,500 | todo |
+| 20 | Hedges, Bushes (3 variants) *(no sheet)* | 2 × 1 × 1.2 | CY, HG | < 300 | todo |
+| 21 | Rocks (3 variants), Grass Tufts (3) *(no sheet)* | 0.3-1.2 | CY, HG | < 150 | todo |
+
+## Batch 3: Great Hall (Sheet 3) + Kitchen (Sheet 4). Atlases `Atlas_GreatHall`, `Atlas_Kitchen`
+| # | Prop | Size W×D×H | Room | Budget | Status |
+|---|---|---|---|---|---|
+| GH01 | Golden Throne on Dais (hero) | 3 × 2.4 × 3.3 | GH, TRC | < 3,000 | todo |
+| GH02 | Great Bell in Frame (hero, gameplay) | 2.2 × 1 × 3.2 | GH | < 3,000 | todo |
+| GH03 | Long Feast Table (hero) | 4 × 1.2 × 1.3 | GH | < 3,000 | todo |
+| GH04 | Feast Food Platter | 1.6 × 0.8 × 0.5 | GH | < 1,500 | todo |
+| GH05 | Wooden Bench | 3 × 0.5 × 0.55 | GH | < 300 | todo |
+| GH06 | Chandelier + Candles (task station) | 1.8 × 1.8 × 1.45 | GH | < 1,500 | todo |
+| GH07 | Stone Fireplace + Fire | 2.6 × 1 × 2.6 | GH | < 1,500 | todo |
+| GH08 | Tapestry (castle crest) | 2 × 0.1 × 2.6 | GH, TRC | < 300 | todo |
+| GH09 | Red + Blue Banners | 1.6 × 0.1 × 2.4 | GH, all | < 300 | todo |
+| GH10 | Suit of Armor | 0.8 × 0.6 × 2 | GH, AR | < 1,500 | todo |
+| GH11 | Shields on the Wall | 2.2 × 0.1 × 1.3 | GH, AR | < 600 | todo |
+| GH12 | Candelabra (Fire setup) | 0.6 × 0.6 × 1.5 | GH, CH | < 600 | todo |
+| GH13 | Long Red Carpet | 1.5 × 4 × 0.05 | GH | < 100 | todo |
+| KI01 | Cauldron over Fire (hero, task station) | 1.6 × 1.6 × 1.4 | KI | < 3,000 | todo |
+| KI02 | Roasting Spit + Meat | 2.2 × 0.9 × 1.2 | KI | < 1,500 | todo |
+| KI03 | Pots + Pans Rack | 2 × 0.5 × 2.4 | KI | < 600 | todo |
+| KI04 | Sausages + Herbs | 1.6 × 0.3 × 1.8 | KI | < 600 | todo |
+| KI05 | Chopping Block + Cleaver | 0.8 × 0.8 × 1.25 | KI | < 600 | todo |
+| KI06 | Flour Sacks | 1.2 × 1 × 1 | KI | < 600 | todo |
+| KI07 | Barrels | 1.4 × 0.8 × 1 | KI, CY | < 600 | todo |
+| KI08 | Wine Casks on Cradle | 1.8 × 1 × 1 | KI | < 1,500 | todo |
+| KI09 | Shelves with Clay Crocks | 1.6 × 0.5 × 2 | KI | < 1,500 | todo |
+| KI10 | Bread Oven | 2 × 1.6 × 2.4 | KI | < 1,500 | todo |
+| KI11 | Pie Cooling on Table | 1.2 × 0.8 × 1.3 | KI | < 600 | todo |
+| KI12 | Basket of Vegetables | 1.3 × 0.6 × 0.95 | KI | < 600 | todo |
+| KI13 | Broom | 0.5 × 0.4 × 1.5 | KI, ST | < 300 | todo |
+| KI14 | Wooden Bucket | 0.5 × 0.5 × 0.6 | KI, CY, ST | < 300 | todo |
+
+## Batch 4: Library + Treasury + Forge + Armoury (**proposal: no sheet**)
+| Room | Props | Status |
+|---|---|---|
+| Library | bookshelf (also the secret-passage version), reading desk + scroll and quill (task station), globe, book piles, ladder, candle stand | todo |
+| Treasury | gold coin piles, treasure chests (open/closed), counting table + scales (task station), gem sacks, crown pedestal, iron gate (Batch 1) | todo |
+| Forge | anvil, forge hearth + bellows (task station), quench barrel, tool rack, sword rack, coal pile, chimney (Batch 1) | todo |
+| Armoury | weapon racks (swords, spears), shield wall, armour stands, sharpening grindstone (task station), target dummy | todo |
+
+## Batch 5: Dungeon + Chapel + Herb Garden + Stables + Gatehouse + Watchtower (**proposal: no sheet**)
+| Room | Props | Status |
+|---|---|---|
+| Dungeon | cell bars, chains + wall shackles (task station), straw bed, bones, rats' hole, cracked stone wall (secret passage), bucket | todo |
+| Chapel | pews, altar + candles, bell rope + bells (task station), stained glass (Batch 1), lectern, statue | todo |
+| Herb Garden | herb beds + watering spot (task station), **pond** (secret passage), garden fence, arch trellis, beehive, scarecrow | todo |
+| Stables | stalls, hay racks, saddles, horseshoe anvil (task station), water trough, haystacks | todo |
+| Gatehouse | portcullis winch (task station), guard stools, weapon stand, braziers | todo |
+| Watchtower | flagpole + banner (task station), spyglass stand, crates, spiral stair (Batch 1) | todo |
+
+## Batch 6: Gameplay + living details + Victory Ceremony (**proposal: no sheet**)
+| Group | Props | Status |
+|---|---|---|
+| Task stations | reskin all 13 stations with the new models; the glowing markers stay | todo |
+| Secret passages | bookshelf door (LI), cracked stone (DU), hidden door (corridors), pond (HG), well (CY) | todo |
+| Living details | chicken (CY, wander), horse (ST, idle), duck (moat, paddle), cat, dog, birds on towers (vertex/transform animation only) | todo |
+| Victory Ceremony | stocks, catapult, iron maiden, rack, dunking chair, barrel, crocodile, bear, dragon (swap the Throne Room placeholders) | todo |

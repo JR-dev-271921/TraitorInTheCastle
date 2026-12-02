@@ -160,3 +160,28 @@ clips in the `SoundSet` assets (`Assets/Ceremony/Sounds`) keeping the keys:
   `thunk`, `crows`, `growl`, `roar_small`, `roar` (dragon), `snore`, `fight` (loop), `hmph`, `glub`, `bloop`, `spit`, `ptoo`,
   `fish_flop`, `burp`, `gasp`, `wind` (loop), `waterfall` (loop), `waves` (loop), `shark` (loop), `wings_far`, `wing_flap`,
   `poof`, `catapult`, `doom_drum`, `jester_bells`, `whoosh`.
+
+## Art pass: concept-sheet props (in progress)
+- Checklist and statuses: `Docs/PropList.md`. Review images: `Docs/ArtReview/batchN_compare.png` (concept sheet left, Blender
+  cards right; the yellow figure is the in-game Sallet Knight, 1.92 m) and `batchN_unity.png` (the prefabs in Unity).
+- Blender (5.3, headless): `E:\UnityProjects\Art\Props\` holds `props_lib.py` (texture painter, bevelled parts, trim UVs,
+  LODs, FBX export), `batchN_*.py` (one builder per batch) and `BatchN_*.blend`. Run:
+  `E:\Blender\blender.exe --background --factory-startup --python E:\UnityProjects\Art\Props\batch1_architecture.py`.
+- Detail lives in textures. They are hand-painted-looking and generated with numpy in Blender: rounded stones with light
+  mortar, a soft top light, AO in the seams, top-edge highlights, cracks, drooping moss, wood grain, worn iron and
+  rivets, roof scallops. Per-object contact AO comes from Unity's baked lighting.
+- **Architecture trim sheet** `Assets/Textures/Props/Arch_Trim_Albedo/Emission.png` (1024²). Bands from the bottom: wall stone
+  (0-384 px = 3.1 m, U = 8 m per tile, absolute height so courses line up between pieces), cap/carved trim, moss band,
+  wood, iron (left half) + brick (right half), roof tiles, then 2 m floor squares (flagstone, planks, cobble,
+  terracotta), carpet, plain/stained glass and colour swatches. Strips tile along U only (wrap U = Repeat, V = Clamp).
+  The emission map lights glass and fire swatches.
+- Pieces are built from chunky bevelled boxes, cylinders and extruded outlines (bevel 2-4 cm), with merlon/cap jitter for
+  wonky lines and moss on tops. Budgets: walls < 300 tris, small props < 600, medium < 1,500, hero < 3,000.
+  LOD1 ≈ 40 % (decimated), LOD2 ≈ 15 % for big pieces. Mesh names `_LOD0/_LOD1/_LOD2` make Unity build the LOD Group.
+- Pivots: walls/floors bottom-left (walls run +X, front faces -Z, floors cover +X/+Z with the top at y = 0), props
+  bottom-centre. Movable parts are separate child objects pivoted on their hinge (`_DoorL/_DoorR`, `_Leaf`, `_GateL/_GateR`,
+  `_Portcullis`, the whole drawbridge). `FlameSocket` / `SmokeSocket` empties mark where the Fire prefab and smoke go.
+- Unity (`AgentScripts/PropSetup.cs`): URP Lit material per atlas (`Assets/Materials/Props/M_ArchTrim.mat`, GPU
+  instancing, no specular/reflections), ASTC 6x6 on mobile, mesh compression Medium, Read/Write off, lightmap UVs,
+  prefabs in `Assets/Prefabs/Props/<Batch>/` with LOD transitions, box/capsule colliders (openings get piers + lintel),
+  static flags except movable parts. Review scene: `Assets/Scenes/Dev/PropReview.unity` (`AgentScripts/PropReview.cs`).
