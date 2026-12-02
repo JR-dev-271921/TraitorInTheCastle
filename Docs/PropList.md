@@ -144,10 +144,10 @@ Reused rather than rebuilt: KI_Bucket, CY_Crates, CY_WaterTrough, CY_Haystack, A
 | WT_Flagpole | WT | **task station** Raise the Banner: banner part (`_Banner`) slides up the pole | < 300 | modeled (prefab ready) |
 | WT_Spyglass | WT | | < 300 | modeled (prefab ready) |
 
-## Batch 6: Gameplay + living details + Victory Ceremony (**proposal: no sheet**)
+## Batch 6: Gameplay + living details + Victory Ceremony (designed in the sheet style; no concept sheet)
 | Group | Props | Status |
 |---|---|---|
-| Task stations | reskin all 13 stations with the new models; the glowing markers stay | todo |
-| Secret passages | bookshelf door (LI), cracked stone (DU), hidden door (corridors), pond (HG), well (CY) | todo |
-| Living details | chicken (CY, wander), horse (ST, idle), duck (moat, paddle), cat, dog, birds on towers (vertex/transform animation only) | todo |
-| Victory Ceremony | stocks, catapult, iron maiden, rack, dunking chair, barrel, crocodile, bear, dragon (swap the Throne Room placeholders) | todo |
+| Task stations | built in Batches 2-5: CY_Well (Draw Water), GH_Chandelier, KI_Cauldron, LI_ReadingDesk, TR_CountingTable, FO_ForgeHearth, AR_Grindstone, DU_WallShackles, CH_BellFrame, HG_HerbBed, ST_FarrierStand, GA_PortcullisWinch, WT_Flagpole | modeled (prefab ready) |
+| Secret passages | LI_BookshelfSecret, DU_CrackedWall, HG_Pond, CY_Well, Arch_Door_Wood (hidden door) | modeled (prefab ready) |
+| Living details | LV_Chicken (Head), LV_Horse (Head, Tail), LV_Duck (Head), LV_Cat (Tail), LV_Dog (Head, Tail), LV_Bird (WingL/R): moving parts pivoted on the joints | modeled (prefab ready) |
+| Victory Ceremony | VC_Croc (Jaw), VC_Bear (Head, PawL/R), VC_Dragon (Head, Jaw, WingL/R), VC_Stocks, VC_Catapult (Arm), VC_IronMaiden (Door), VC_Rack (Roller, Wheel), VC_DunkingChair (Beam, Chair) | modeled (prefab ready) |

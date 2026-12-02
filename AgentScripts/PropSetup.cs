@@ -121,12 +121,18 @@ public static class PropSetup
             // static flags (not on movable parts)
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
             {
-                bool movable = Movable.Any(m => t.name.EndsWith("_" + m)) || name.Contains("Drawbridge");
+                bool movable = Movable.Any(m => t.name.EndsWith("_" + m)) || name.Contains("Drawbridge") || name.StartsWith("LV_") || name.StartsWith("VC_");
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, movable ? 0 :
                     StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic |
                     StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
             }
-            AddColliders(inst, name);
+            if (name.StartsWith("LV_") || name.StartsWith("VC_"))
+            {
+                // animals + ceremony props: parts named by role ("Head", "Tail", "Jaw", "WingL", ...), animated by script; no colliders
+                foreach (Transform c in inst.transform)
+                    if (!c.name.Contains("_LOD") && c.name.StartsWith(name + "_")) c.name = c.name.Substring(name.Length + 1);
+            }
+            else             AddColliders(inst, name);
             // sockets
             var flame = inst.transform.Find("FlameSocket");
             if (flame && fire)
