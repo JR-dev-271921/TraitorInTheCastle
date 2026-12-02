@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Castle.unity
     guid: 72996058cdf64fd45aaea1ce5fbd2e40
+  - enabled: 1
+    path: Assets/Scenes/ThroneRoom.unity
+    guid: 2f270b4c09699b04c87f47b51f862d10
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

@@ -115,3 +115,48 @@ from world position, so no per-renderer data and SRP-batcher friendly) + ≤8 em
 - Screens: `Home.unity` (built by `AgentScripts/BuildHome.cs`; `HomeScreen` builds Home + Lobby UI) → Castle.
   In-game HUD / chore window / meeting / results: `GameUI`. Host rules persist in `MatchSettings`, the player's
   look in `PlayerProfile`.
+
+## Victory Ceremony (Milestone 3)
+- Scene `Assets/Scenes/ThroneRoom.unity`, built by `AgentScripts/BuildThroneRoom.cs` (`BuildThroneRoom.All`: sounds, icons,
+  judgments + timelines, scene; `BuildThroneRoom.Scene` rebuilds only the scene). `GameManager.EndGame` fills `CeremonyData`
+  (every knight's look, side and MVP stats), shows VICTORY/DEFEAT for 2.6 s and loads the Throne Room; with
+  **Settings → Skip Victory Ceremony** (Home gear, `GameSettings.SkipCeremony`) it goes straight to the results (`ResultsScreen`).
+- Sets: the throne hall is castle kit (stone walls ×2 rows, pillars, `Torch_Sconce` + realtime point lights, floor tiles),
+  procedural toon dais / throne / red carpet / banners (TITC/Knight + FlatTint, merged per material). Outdoor sets for the
+  judgments that leave the hall: castle wall + moat + courtyard (x ≈ 100), river + waterfall + pool (x ≈ 200), bear pit
+  (x ≈ -60), Royal Galleon (x ≈ 300), dungeon darkness (y = -40). No baked lighting.
+- Flow (`CeremonyDirector`): Timeline `Ceremony.playable` (Doors 2 s → Walk of Doom 5 s → Crown 3 s) → PASS JUDGMENT (10 s
+  ring; cards or WHEEL OF FATE; timer out = wheel; bot King picks after 2-4 s, 30 % via the wheel) while losers plead /
+  blame / quick-chat → "THE KING HAS SPOKEN!" → the judgment's Timeline → results (MVP, XP, coins, PLAY AGAIN / LOBBY).
+- Who sits on the throne: Traitors win → the Traitor with most knockouts (other Traitors = advisors beside the throne);
+  loyal win → MVP (score = chores + correct votes + sabotages fixed + bodies reported; tie-break = chores finished first),
+  other winners = royal guards; the Traitors are dragged in by chains. 2 Traitors play with 8 knights, 3 with 10
+  (`GameManager` clones extra bots).
+- Judgments: `Resources/Ceremony/Judgments/*.asset` (`JudgmentDefinition`: id, name, icon, description, tier, price
+  placeholder, map restriction, Timeline, `SoundSet`), listed in `Resources/Ceremony/JudgmentLibrary.asset`. Each Timeline =
+  a `CeremonyActTrack` clip (code-animated act, evaluated from the clip time, see `Scripts/Ceremony/Acts`) + a
+  `CinemachineTrack` (CamA/B/C, exposed names bound at runtime). The act's `Shots` list is the single source for the cuts.
+  **Add a judgment:** write a `CeremonyAct`, register it in `CeremonyActs.Create`, add a row to `BuildThroneRoom.Defs`
+  (+ an icon in `IconDefs`), run the builder.
+- All punishments are cartoon slapstick: falls into darkness, splats (food chunks, never soft red blobs), splashes, dust-cloud
+  fights, cut-aways (the Executioner is a shadow play + "CHOP!" + crows, then bandages); no blood, no gore, no hanging.
+- Placeholder props are primitives (`Props`: one toon material per colour, outline-baked meshes, cached per act and reused).
+  Particles are 6 pooled systems fed with `Emit` (`CeremonyFX`). At most 10 animated knights (`CeremonyDirector.Budget`
+  hides guards/advisors while extras such as peasants, jesters or the executioner are on stage).
+- Ownership: Free judgments for everyone; Paid/Legendary are locked shop placeholders for the player ("Unlock in Shop");
+  bots own a stable pseudo-random set. Walk the Plank is restricted to the `RoyalGalleon` map.
+- Debug menu (Editor / development builds only): DEBUG button in the Throne Room → scenarios (Traitors/loyal win with
+  1-3 Traitors, bot King), skip intro, unlock all, play any judgment.
+- Icons: `Resources/Ceremony/JudgmentIcons.png` (same SDF style as the UI atlas).
+
+### Placeholder sounds (all need real audio)
+All 71 clips in `Assets/Audio/Ceremony` are synthesised placeholders (sine/saw/noise) written by the builder; swap the
+clips in the `SoundSet` assets (`Assets/Ceremony/Sounds`) keeping the keys:
+- Ceremony: `drum`, `drumroll` (loop), `drumroll_short`, `door_burst`, `torch_whoomp`, `whoosh_slow` (slow-motion walk),
+  `chatter` (teeth), `sit_thud`, `whistle_down`, `fanfare` (crown trumpets), `ting`, `gloat`, `cheer` (crowd), `crowd_ooh`,
+  `gong`, `plead`, `blame`, `chat_pop`, `card_pick`, `locked`, `tick`, `click` (wheel), `wheel_start`, `ding`.
+- Judgments: `scream` (cartoon), `thud`, `splat`, `splash`, `boing`, `snap`, `bonk`, `creak`, `stretch`, `clang`, `slam`,
+  `rattle` (loop), `dizzy` (loop), `squeak` (rats), `lever`, `trapdoor`, `throw`, `laugh_king`, `giggle`, `heave`, `chop`,
+  `thunk`, `crows`, `growl`, `roar_small`, `roar` (dragon), `snore`, `fight` (loop), `hmph`, `glub`, `bloop`, `spit`, `ptoo`,
+  `fish_flop`, `burp`, `gasp`, `wind` (loop), `waterfall` (loop), `waves` (loop), `shark` (loop), `wings_far`, `wing_flap`,
+  `poof`, `catapult`, `doom_drum`, `jester_bells`, `whoosh`.

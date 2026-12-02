@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1ac51a62daa74e468bafaaa87af20a2, type: 3}
+  m_Name: iron_maiden
+  m_EditorClassIdentifier: Assembly-CSharp::JudgmentDefinition
+  id: iron_maiden
+  displayName: Iron Maiden
+  icon: {fileID: -8763988213203979952, guid: 8f1c39c3f14b50c4e95f008db6460bb6, type: 3}
+  description: SLAM! Rattle rattle! Out they stumble, a bit tattered.
+  tier: 1
+  price: 1000
+  currency: 0
+  maps: []
+  timeline: {fileID: 11400000, guid: bdd997795b37ce248a53f0f890c66c6c, type: 2}
+  sounds: {fileID: 11400000, guid: d8416d314657b7548862a3c43e4d0ada, type: 2}
+  actId: iron_maiden

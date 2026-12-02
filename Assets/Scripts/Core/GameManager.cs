@@ -57,7 +57,10 @@ public class GameManager : MonoBehaviour
     /// <summary>How far anyone (player vision and bot eyesight) can see: ~9 m by day, ~6 m by night.</summary>
     public float SightRange => TimeOfDay == TimeOfDay.Night ? nightSight : daySight;
     public Character Player { get; private set; }
+    /// <summary>The first Traitor (the forced one in the Editor). See <see cref="Traitors"/> for all of them.</summary>
     public Character Traitor { get; private set; }
+    /// <summary>All Traitors this match (host rule: 1-3).</summary>
+    public readonly List<Character> Traitors = new List<Character>();
     public bool PlayerIsTraitor => Player != null && Player.isTraitor;
     public int TotalTasks { get; private set; }
     public int DoneTasks { get; private set; }
@@ -91,6 +94,7 @@ public class GameManager : MonoBehaviour
         meetingVoteTime = MatchSettings.VoteTime;
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
+        AddExtraKnights(MatchSettings.KnightsFor(MatchSettings.Traitors));
         characters = FindObjectsByType<Character>(FindObjectsSortMode.None)
             .OrderBy(c => c.isPlayer ? 0 : 1).ThenBy(c => c.displayName).ToList();
         stations = FindObjectsByType<TaskStation>(FindObjectsSortMode.None).OrderBy(s => s.roomName).ToList();
@@ -105,9 +109,17 @@ public class GameManager : MonoBehaviour
 #endif
         if (characters.Count > 1)
         {
+            // 1-3 Traitors (host rule); always fewer than the loyal knights.
+            int n = Mathf.Clamp(MatchSettings.Traitors, 1, Mathf.Max(1, (characters.Count - 1) / 2));
             Traitor = forced == "Player" ? Player : characters.FirstOrDefault(c => !c.isPlayer && c.displayName == forced);
             if (Traitor == null) Traitor = characters[Random.Range(0, characters.Count)];
-            Traitor.isTraitor = true;
+            Traitors.Add(Traitor);
+            foreach (var c in characters.Where(c => c != Traitor).OrderBy(_ => Random.value))
+            {
+                if (Traitors.Count >= n) break;
+                Traitors.Add(c);
+            }
+            foreach (var t in Traitors) t.isTraitor = true;
         }
 
         // Three random chores each. The Traitor's are fake (they do not count) and never visible ones.
@@ -118,7 +130,7 @@ public class GameManager : MonoBehaviour
             if (!c.isTraitor) TotalTasks += c.tasks.Count;
         }
         PlayerKillCooldown = Mathf.Min(firstKillCooldown, killCooldown);
-        Debug.Log($"[Game] Traitor is {(Traitor ? Traitor.displayName : "nobody")}. Player chores: {string.Join(", ", Player ? Player.tasks.Select(t => t.choreName) : new string[0])}");
+        Debug.Log($"[Game] {characters.Count} knights. Traitor(s): {(Traitors.Count > 0 ? string.Join(", ", Traitors.Select(t => t.displayName)) : "nobody")}. Player chores: {string.Join(", ", Player ? Player.tasks.Select(t => t.choreName) : new string[0])}");
     }
 
     void Start()
@@ -135,6 +147,35 @@ public class GameManager : MonoBehaviour
                 if (free.a > 0) c.Recolor(free);
             }
             used.Add(c.color);
+        }
+    }
+
+    static readonly string[] ExtraNames = { "Sir Percival", "Dame Wren", "Sir Hugo", "Lady Ivy", "Sir Gareth", "Dame Rosa" };
+
+    /// <summary>2-3 Traitors need more knights: clone bots (new name, outfit and colour) until there are <paramref name="total"/>.</summary>
+    void AddExtraKnights(int total)
+    {
+        var all = FindObjectsByType<Character>(FindObjectsSortMode.None);
+        var bots = all.Where(c => !c.isPlayer && c.GetComponent<BotBrain>()).ToList();
+        if (bots.Count == 0) return;
+        var rng = new System.Random();
+        for (int i = all.Length; i < total; i++)
+        {
+            var src = bots[(i - all.Length) % bots.Count];
+            bool was = src.gameObject.activeSelf;
+            src.gameObject.SetActive(false);            // clone inactive so its Awake sees the new name/colour
+            var pos = src.transform.position + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
+            if (NavMesh.SamplePosition(pos, out var hit, 2f, NavMesh.AllAreas)) pos = hit.position;
+            var go = Instantiate(src.gameObject, pos, src.transform.rotation, src.transform.parent);
+            src.gameObject.SetActive(was);
+            var c = go.GetComponent<Character>();
+            c.displayName = ExtraNames[(i - all.Length) % ExtraNames.Length];
+            go.name = c.displayName;
+            c.color = PlayerProfile.Palette[(i * 3 + 1) % PlayerProfile.Palette.Length];
+            go.SetActive(true);
+            if (c.Customizer) c.Customizer.Randomize(rng);
+            c.Recolor(c.color);
+            if (c.nameLabel) c.nameLabel.text = c.displayName;
         }
     }
 
@@ -248,7 +289,7 @@ public class GameManager : MonoBehaviour
         Character best = null; float bestD = playerKillRange;
         foreach (var c in characters)
         {
-            if (c == Player || !c.IsAlive || c.InTransit) continue;
+            if (c == Player || !c.IsAlive || c.InTransit || c.isTraitor) continue;
             float d = FlatDist(c.transform.position, Player.transform.position);
             if (d < bestD) { best = c; bestD = d; }
         }
@@ -322,6 +363,8 @@ public class GameManager : MonoBehaviour
         if (State == GameState.Ended || c == null || !c.tasks.Remove(s)) return;
         if (c.isTraitor) { if (c.isPlayer) GameUI.I?.Toast("Chore faked. Nobody suspects a thing..."); return; }
         DoneTasks++;
+        c.statChores++;
+        if (c.tasks.Count == 0) c.statChoresDoneAt = Time.timeSinceLevelLoad;
         if (c.isPlayer) GameUI.I?.Toast($"Chore done: {s.choreName}");
         CheckTaskWin();
     }
@@ -358,6 +401,7 @@ public class GameManager : MonoBehaviour
         else Blood.Spawn(victim.transform.position, dir, victim.transform.position.y);
         if (victim.Anim) victim.Anim.DieAfter(KnightAnimator.AttackPull + 0.05f);
         victim.KnockOut();
+        killer.statKnockouts++;
         RemoveRemainingTasks(victim);
         Debug.Log($"[Traitor] {killer.displayName} knocked out {victim.displayName}");
 
@@ -395,10 +439,12 @@ public class GameManager : MonoBehaviour
 
     bool CheckTraitorWin()
     {
-        if (State == GameState.Ended || Traitor == null) return false;
+        if (State == GameState.Ended || Traitors.Count == 0) return false;
         int crewAlive = characters.Count(c => c.IsAlive && !c.isTraitor);
-        if (crewAlive > 1) return false;
-        EndGame(true, "Too few loyal knights remain. The Traitor has taken the castle!");
+        int traitorsAlive = characters.Count(c => c.IsAlive && c.isTraitor);
+        if (traitorsAlive == 0 || crewAlive > traitorsAlive) return false;
+        EndGame(true, Traitors.Count > 1 ? "Too few loyal knights remain. The Traitors have taken the castle!"
+                                         : "Too few loyal knights remain. The Traitor has taken the castle!");
         return true;
     }
 
@@ -407,6 +453,7 @@ public class GameManager : MonoBehaviour
     public void ReportBody(Character reporter, Character body)
     {
         if (State != GameState.Playing) return;
+        reporter.statReports++;
         if (reporter.TryGetComponent<BotBrain>(out var bot))
         {
             Character nearest = null; float nd = 12f;
@@ -468,10 +515,15 @@ public class GameManager : MonoBehaviour
 
         var votes = new Dictionary<Character, int>();
         int skips = 0;
-        void Add(Character c) { if (c == null) skips++; else votes[c] = votes.TryGetValue(c, out var n) ? n + 1 : 1; }
-        if (Player != null && Player.IsAlive) Add(playerVote);
+        void Add(Character voter, Character c)
+        {
+            if (c == null) { skips++; return; }
+            votes[c] = votes.TryGetValue(c, out var n) ? n + 1 : 1;
+            if (c.isTraitor && !voter.isTraitor) voter.statCorrectVotes++;   // MVP: voted for a Traitor
+        }
+        if (Player != null && Player.IsAlive) Add(Player, playerVote);
         foreach (var c in alive)
-            if (!c.isPlayer && c.TryGetComponent<BotBrain>(out var bot)) Add(bot.ChooseVote(alive, playerVote));
+            if (!c.isPlayer && c.TryGetComponent<BotBrain>(out var bot)) Add(c, bot.ChooseVote(alive, playerVote));
 
         int max = skips; Character ejected = null; int atMax = 1;
         foreach (var kv in votes)
@@ -498,9 +550,21 @@ public class GameManager : MonoBehaviour
             Debug.Log($"[Meeting] {LastMeetingResult}");
             yield return MoatThrow(ejected, reveal);
             ejected.Eject();
-            if (ejected.isTraitor) { EndGame(false, $"{ejected.displayName} the Traitor was thrown into the moat. The castle is safe!"); yield break; }
-            if (ejected.isPlayer) { EndGame(true, "The court threw you into the moat. Wrong knight!"); yield break; }
-            RemoveRemainingTasks(ejected);
+            if (ejected.isTraitor)
+            {
+                int left = characters.Count(c => c.IsAlive && c.isTraitor);
+                if (left == 0)
+                {
+                    EndGame(false, Traitors.Count > 1 ? $"{ejected.displayName}, the last Traitor, was thrown into the moat. The castle is safe!"
+                                                      : $"{ejected.displayName} the Traitor was thrown into the moat. The castle is safe!");
+                    yield break;
+                }
+                RemoveRemainingTasks(ejected);
+                GameUI.I?.Toast(left == 1 ? "One Traitor still hides among you..." : $"{left} Traitors still hide among you...", 4f);
+            }
+            if (ejected.isPlayer && !ejected.isTraitor) { EndGame(true, "The court threw you into the moat. Wrong knight!"); yield break; }
+            if (ejected.isPlayer) { EndGame(false, "You were thrown into the moat. Your fellow Traitors fight on without you... but the castle holds!"); yield break; }
+            if (!ejected.isTraitor) RemoveRemainingTasks(ejected);
         }
         else
         {
@@ -570,7 +634,41 @@ public class GameManager : MonoBehaviour
         foreach (var c in characters)   // winners cheer, losers tremble (seen behind the results screen)
             if (c.IsAlive && c.Anim) c.Anim.PlayOverride(c.isTraitor == traitorWins ? KnightAnimator.Cheer : KnightAnimator.Tremble);
         Debug.Log($"[GameOver] {(traitorWins ? "Traitor" : "Loyal knights")} win. Player {(PlayerWon ? "VICTORY" : "DEFEAT")}: {reason}");
-        GameUI.I?.ShowEnd(PlayerWon, reason, Traitor ? (Traitor.isPlayer ? "you" : Traitor.displayName) : "nobody");
+        FillCeremonyData(traitorWins, reason);
+        bool ceremony = !GameSettings.SkipCeremony && Application.CanStreamedLevelBeLoaded(CeremonyData.ThroneScene);
+        if (ceremony) StartCoroutine(ToCeremony());
+        else GameUI.I?.ShowEnd(PlayerWon, reason, TraitorNames());
+    }
+
+    string TraitorNames() => Traitors.Count == 0 ? "nobody"
+        : string.Join(" & ", Traitors.Select(t => t.isPlayer ? "you" : t.displayName));
+
+    /// <summary>Hand the result over to the Throne Room: every knight's look, side and MVP stats.</summary>
+    void FillCeremonyData(bool traitorWins, string reason)
+    {
+        CeremonyData.Knights = characters.Select(c => new CeremonyKnight
+        {
+            name = c.isPlayer ? PlayerProfile.Name : c.displayName,
+            color = c.color,
+            helmet = c.Customizer ? c.Customizer.helmet : "", top = c.Customizer ? c.Customizer.top : "",
+            bottom = c.Customizer ? c.Customizer.bottom : "", item = c.Customizer ? c.Customizer.item : "",
+            isPlayer = c.isPlayer, isTraitor = c.isTraitor,
+            tasksDone = c.statChores, correctVotes = c.statCorrectVotes, sabotagesFixed = c.statSabotagesFixed,
+            bodiesReported = c.statReports, knockouts = c.statKnockouts, tasksFinishedAt = c.statChoresDoneAt,
+        }).Take(10).ToList();
+        CeremonyData.TraitorsWin = traitorWins;
+        CeremonyData.Reason = reason;
+        CeremonyData.MapId = "Castle";
+        CeremonyData.HasMatch = true;
+        CeremonyData.RewardsGiven = false;
+    }
+
+    /// <summary>A beat on the "VICTORY / DEFEAT" banner, then off to the Throne Room for the Victory Ceremony.</summary>
+    IEnumerator ToCeremony()
+    {
+        GameUI.I?.ShowEndBanner(PlayerWon, EndReason);
+        yield return new WaitForSeconds(2.6f);
+        SceneManager.LoadScene(CeremonyData.ThroneScene);
     }
 
     /// <summary>PLAY AGAIN: reload the castle and start straight away with the same rules.</summary>

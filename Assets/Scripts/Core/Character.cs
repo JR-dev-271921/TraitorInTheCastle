@@ -15,6 +15,11 @@ public class Character : MonoBehaviour
     /// <summary>Chores this character still has to finish (the Traitor gets fake ones).</summary>
     [HideInInspector] public List<TaskStation> tasks = new List<TaskStation>();
 
+    // Match stats for the MVP / Victory Ceremony (MVP score = chores + correct votes + sabotages fixed + bodies reported).
+    [HideInInspector] public int statChores, statCorrectVotes, statSabotagesFixed, statReports, statKnockouts;
+    /// <summary>Seconds into the match when this knight finished all their chores (MVP tie-break).</summary>
+    [HideInInspector] public float statChoresDoneAt = float.PositiveInfinity;
+
     public bool IsAlive { get; private set; } = true;
     public bool Ejected { get; private set; }
     /// <summary>Body has been found (or cleared away by a meeting).</summary>

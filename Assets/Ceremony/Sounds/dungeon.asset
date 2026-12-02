@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: dungeon
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: lever
+    clips:
+    - {fileID: 8300000, guid: 70d1fde71ed7f534da2394a9dad346f7, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: trapdoor
+    clips:
+    - {fileID: 8300000, guid: ccbdd2c261222ac42addfc14003ed75c, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: scream
+    clips:
+    - {fileID: 8300000, guid: e966454775d418b429a9ce1960a0ad21, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: thud
+    clips:
+    - {fileID: 8300000, guid: 34ef50b7e408dd748a0357a6101b494a, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: squeak
+    clips:
+    - {fileID: 8300000, guid: ba92925af68cf5347b2d8ea6856a5aaa, type: 3}
+    volume: 1
+    pitchJitter: 0.06

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1ac51a62daa74e468bafaaa87af20a2, type: 3}
+  m_Name: feathers
+  m_EditorClassIdentifier: Assembly-CSharp::JudgmentDefinition
+  id: feathers
+  displayName: Feather Torture
+  icon: {fileID: -8411609119176148002, guid: 8f1c39c3f14b50c4e95f008db6460bb6, type: 3}
+  description: Jesters with giant feathers. Tickle tickle tickle!
+  tier: 1
+  price: 700
+  currency: 0
+  maps: []
+  timeline: {fileID: 11400000, guid: ed1df2af7fc103241b0e6145c0a20a62, type: 2}
+  sounds: {fileID: 11400000, guid: 59d834ea13954a345b347b95b99a56e9, type: 2}
+  actId: feathers

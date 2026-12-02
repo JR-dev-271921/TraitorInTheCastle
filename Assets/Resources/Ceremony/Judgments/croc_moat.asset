@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1ac51a62daa74e468bafaaa87af20a2, type: 3}
+  m_Name: croc_moat
+  m_EditorClassIdentifier: Assembly-CSharp::JudgmentDefinition
+  id: croc_moat
+  displayName: Crocodile Moat
+  icon: {fileID: -6603634806414707308, guid: 8f1c39c3f14b50c4e95f008db6460bb6, type: 3}
+  description: Off the wall into the moat. The crocodiles say hello!
+  tier: 1
+  price: 900
+  currency: 0
+  maps: []
+  timeline: {fileID: 11400000, guid: 720710d99a6d1e14e8ed2f52e29803b9, type: 2}
+  sounds: {fileID: 11400000, guid: 9154e30d3ae5d64488799cd3c9e96e21, type: 2}
+  actId: croc_moat

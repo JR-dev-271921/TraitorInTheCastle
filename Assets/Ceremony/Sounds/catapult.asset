@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: catapult
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: creak
+    clips:
+    - {fileID: 8300000, guid: 2bd96c3b4d878f24c8454ecc6459a7d3, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: catapult
+    clips:
+    - {fileID: 8300000, guid: a522f022fccaf91429dd1f0241890599, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: boing
+    clips:
+    - {fileID: 8300000, guid: 16ee7425bcf8e27408ae37fb0a3c7226, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: scream
+    clips:
+    - {fileID: 8300000, guid: e966454775d418b429a9ce1960a0ad21, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: ding
+    clips:
+    - {fileID: 8300000, guid: 0380b267b44b6b245b0deb138ac3fcec, type: 3}
+    volume: 1
+    pitchJitter: 0.06

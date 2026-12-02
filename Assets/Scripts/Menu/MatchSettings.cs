@@ -8,13 +8,17 @@ public static class MatchSettings
 
     /// <summary>Set when the Castle scene is loaded from the Lobby / PLAY AGAIN: the match starts at once.</summary>
     public static bool StartOnLoad;
+    /// <summary>Set by the results screen's LOBBY button: Home opens straight on the Lobby.</summary>
+    public static bool OpenLobbyOnLoad;
 
     static int I(string k, int d) => PlayerPrefs.GetInt("TITC.Rule." + k, d);
     static void SetI(string k, int v) { PlayerPrefs.SetInt("TITC.Rule." + k, v); PlayerPrefs.Save(); }
 
     public static TimeOfDayChoice TimeOfDay { get => GameManager.SavedChoice; set => GameManager.SavedChoice = value; }
-    /// <summary>Only one Traitor is supported by the rules so far (2-3 need more knights).</summary>
-    public static int Traitors => 1;
+    /// <summary>Number of Traitors (1-3). 2 Traitors play with 8 knights, 3 with 10 (extra bots join the castle).</summary>
+    public static int Traitors { get => Mathf.Clamp(I("Traitors", 1), 1, 3); set => SetI("Traitors", Mathf.Clamp(value, 1, 3)); }
+    /// <summary>Knights in the castle for the chosen number of Traitors.</summary>
+    public static int KnightsFor(int traitors) => traitors <= 1 ? 6 : traitors == 2 ? 8 : 10;
     public static bool ConfirmEjects { get => I("ConfirmEjects", 1) == 1; set => SetI("ConfirmEjects", value ? 1 : 0); }
     public static bool AnonymousVotes { get => I("AnonymousVotes", 1) == 1; set => SetI("AnonymousVotes", value ? 1 : 0); }
     public static int GreatBells { get => I("GreatBells", 1); set => SetI("GreatBells", Mathf.Clamp(value, 0, 5)); }
@@ -48,6 +52,8 @@ public static class PlayerProfile
     public static string Name { get => S("Name", "Pudding"); set => SetS("Name", value); }
     public static int Level => PlayerPrefs.GetInt("TITC.Profile.Level", 12);
     public static int Coins => PlayerPrefs.GetInt("TITC.Profile.Coins", 2450);
+    public static void AddCoins(int n) { PlayerPrefs.SetInt("TITC.Profile.Coins", Coins + n); PlayerPrefs.Save(); }
+    public static void AddXp(int n) { PlayerPrefs.SetInt("TITC.Profile.Xp", PlayerPrefs.GetInt("TITC.Profile.Xp", 0) + n); PlayerPrefs.Save(); }
     public static int Gems => PlayerPrefs.GetInt("TITC.Profile.Gems", 120);
     public static int SeasonXp => PlayerPrefs.GetInt("TITC.Profile.SeasonXp", 12);
     public const int SeasonXpMax = 30;

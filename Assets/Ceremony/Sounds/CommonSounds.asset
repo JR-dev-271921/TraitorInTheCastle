@@ -1,0 +1,165 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: CommonSounds
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: drum
+    clips:
+    - {fileID: 8300000, guid: 165cf2241dbe082478359b06b3c6c7bf, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: drumroll
+    clips:
+    - {fileID: 8300000, guid: 8facfadb48323f449bdd6181784af992, type: 3}
+    volume: 1
+    pitchJitter: 0
+  - key: drumroll_short
+    clips:
+    - {fileID: 8300000, guid: 096ef7354be1d5241a3cfa5c4e0e00c2, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: door_burst
+    clips:
+    - {fileID: 8300000, guid: 72d88e3da9d275148997d6da9963a30c, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: torch_whoomp
+    clips:
+    - {fileID: 8300000, guid: 00d075c1dbb511d4692012691f0c3333, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: whoosh_slow
+    clips:
+    - {fileID: 8300000, guid: 1ab287038b7f4f0409d68ed0f44f492e, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: whoosh
+    clips:
+    - {fileID: 8300000, guid: 07f1d16ca8bb61643bfaed44b5f3237a, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: chatter
+    clips:
+    - {fileID: 8300000, guid: 90c95ed91cde7464b8b9d98de42b6b18, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: sit_thud
+    clips:
+    - {fileID: 8300000, guid: c9a23eec0627dbd4a8e24eeb223cb76f, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: whistle_down
+    clips:
+    - {fileID: 8300000, guid: 74d58e7d030077241b4b5b751ce139ca, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: fanfare
+    clips:
+    - {fileID: 8300000, guid: cf8667250fe599544ad62aceaad72e5b, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: ting
+    clips:
+    - {fileID: 8300000, guid: 92dfee2e90abd6646b7d373ef5952fbd, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: gloat
+    clips:
+    - {fileID: 8300000, guid: b8eacf02d4d464640bc3b58e0a4a61c0, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: cheer
+    clips:
+    - {fileID: 8300000, guid: bdfd88b2bd6c62b47bbff1aaa830efc0, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: crowd_ooh
+    clips:
+    - {fileID: 8300000, guid: f0714f8b206776e4884fdd00348eb86c, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: gong
+    clips:
+    - {fileID: 8300000, guid: c629a8c0dfd6f14498fa43fdfd5a46b6, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: plead
+    clips:
+    - {fileID: 8300000, guid: 2af37a51df7c55746ab6fa00857eafde, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: blame
+    clips:
+    - {fileID: 8300000, guid: 9174fadbf98922b459643da9621f6286, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: chat_pop
+    clips:
+    - {fileID: 8300000, guid: ecf1684c46c29f24fb057d343f6a2b38, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: card_pick
+    clips:
+    - {fileID: 8300000, guid: e694f0f9730d31f45832c46f117553e6, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: locked
+    clips:
+    - {fileID: 8300000, guid: 4bf55aff0ef0f9d43a35303955b522a9, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: tick
+    clips:
+    - {fileID: 8300000, guid: ab023fb6a5767fc4e924a90e9b936c6b, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: click
+    clips:
+    - {fileID: 8300000, guid: 050cedc861b958e4f9312e8ad2343dd0, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: wheel_start
+    clips:
+    - {fileID: 8300000, guid: 766fcb0938b70b145b5efb2f3bf70138, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: ding
+    clips:
+    - {fileID: 8300000, guid: 0380b267b44b6b245b0deb138ac3fcec, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: scream
+    clips:
+    - {fileID: 8300000, guid: e966454775d418b429a9ce1960a0ad21, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: boing
+    clips:
+    - {fileID: 8300000, guid: 16ee7425bcf8e27408ae37fb0a3c7226, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: splash
+    clips:
+    - {fileID: 8300000, guid: c0e478112a382e946bdd39d41e0b4ac9, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: dizzy
+    clips:
+    - {fileID: 8300000, guid: 0dd47c0c738c77b4b85a3d5803a8a7cd, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: thud
+    clips:
+    - {fileID: 8300000, guid: 34ef50b7e408dd748a0357a6101b494a, type: 3}
+    volume: 1
+    pitchJitter: 0.06

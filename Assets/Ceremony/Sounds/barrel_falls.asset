@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: barrel_falls
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: waterfall
+    clips:
+    - {fileID: 8300000, guid: c62efdc0015a8514ba24da66aac97968, type: 3}
+    volume: 0.6
+    pitchJitter: 0.06
+  - key: scream
+    clips:
+    - {fileID: 8300000, guid: e966454775d418b429a9ce1960a0ad21, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: bonk
+    clips:
+    - {fileID: 8300000, guid: 1a5b4d34d8f948547a9d1927c3de50a1, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: splash
+    clips:
+    - {fileID: 8300000, guid: c0e478112a382e946bdd39d41e0b4ac9, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: dizzy
+    clips:
+    - {fileID: 8300000, guid: 0dd47c0c738c77b4b85a3d5803a8a7cd, type: 3}
+    volume: 1
+    pitchJitter: 0.06

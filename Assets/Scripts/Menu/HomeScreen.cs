@@ -100,6 +100,7 @@ public class HomeScreen : MonoBehaviour
         fade = UIKit.Stretch(root, "Fade", Candy.Navy);
         fade.raycastTarget = false;
         ShowHome(false);
+        if (MatchSettings.OpenLobbyOnLoad) { MatchSettings.OpenLobbyOnLoad = false; ShowLobby(); }
         StartCoroutine(FadeIn());
         // runs on the prankster itself, so switching menus (StopAllCoroutines here) doesn't cancel it
         if (prankster && playerHome) prankster.StartCoroutine(Pranks(prankster, playerHome));
@@ -349,7 +350,37 @@ public class HomeScreen : MonoBehaviour
         var friends = Candy.Button(t, CandyStyle.Green, "", "friends", brt, Vector2.zero, new Vector2(140, 140), () => Toast("Friends list coming soon!"), 0, false, "Friends");
         Center(friends, new Vector2(-320, 118));
         Candy.Badge(friends.face, "3", CandyStyle.Green, new Vector2(1, 1), new Vector2(26, 26), new Vector2(62, 62), 38);
-        Center(Candy.Button(t, CandyStyle.Navy, "", "gear", brt, Vector2.zero, new Vector2(140, 140), () => Toast("Settings coming soon!"), 0, false, "Settings"), new Vector2(-150, 118));
+        Center(Candy.Button(t, CandyStyle.Navy, "", "gear", brt, Vector2.zero, new Vector2(140, 140), OpenSettings, 0, false, "Settings"), new Vector2(-150, 118));
+    }
+
+    GameObject settingsPanel;
+
+    /// <summary>Settings popup: Skip Victory Ceremony, sound effects.</summary>
+    void OpenSettings()
+    {
+        if (settingsPanel) { Destroy(settingsPanel); return; }
+        settingsPanel = UIKit.Stretch(root, "Settings", new Color(0.05f, 0.04f, 0.12f, 0.7f)).gameObject;
+        var dim = settingsPanel.AddComponent<Button>();
+        dim.transition = Selectable.Transition.None;
+        dim.onClick.AddListener(() => { Destroy(settingsPanel); settingsPanel = null; });
+        var card = Candy.Card(settingsPanel.transform, "Card", Candy.PanelNavy, UIKit.C, new Vector2(0, -20), new Vector2(1100, 520));
+        var panel = (RectTransform)card.parent;
+        Candy.Ribbon(panel, "SETTINGS", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 40), new Vector2(620, 116), 60);
+        Candy.Button(panel, CandyStyle.Red, "", "back", new Vector2(1, 1), new Vector2(26, 26), new Vector2(110, 110),
+            () => { Destroy(settingsPanel); settingsPanel = null; }, 0, false, "Close");
+        void Row(float y, string icon, CandyStyle style, string label, string hint, bool on, System.Action<bool> set)
+        {
+            var r = Candy.Rect(card, label, new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(960, 130));
+            Candy.Img(r, "Bg", "RR", new Color(0.078f, 0.067f, 0.165f, 0.45f));
+            var b = Candy.Button(r, style, "", icon, new Vector2(0, 0.5f), new Vector2(20, 3), new Vector2(96, 92), null, 0, false, label + " icon");
+            b.Button.interactable = false;
+            Candy.TextAt(r, label, 46, new Vector2(0, 0.5f), new Vector2(140, 18), new Vector2(600, 60), TextAlignmentOptions.Left);
+            Candy.TextAt(r, hint, 28, new Vector2(0, 0.5f), new Vector2(140, -30), new Vector2(620, 44), TextAlignmentOptions.Left, Candy.H("cfc8f5"));
+            Candy.Switch(r, new Vector2(1, 0.5f), new Vector2(-24, 0), on, v => set(v)).Invoke(on);
+            r.Find("Switch").GetComponent<RectTransform>().pivot = new Vector2(1, 0.5f);
+        }
+        Row(-120, "crown", CandyStyle.Gold, "Skip Victory Ceremony", "Go straight to the results after a match.", GameSettings.SkipCeremony, v => GameSettings.SkipCeremony = v);
+        Row(-280, "bell", CandyStyle.Blue, "Sound Effects", "Drums, trumpets, boings and splats.", GameSettings.SfxVolume > 0.5f, v => GameSettings.SfxVolume = v ? 1f : 0f);
     }
 
     /// <summary>Wardrobe (for now): roll a new colour + outfit for the player's knight and remember it.</summary>
@@ -502,8 +533,7 @@ public class HomeScreen : MonoBehaviour
 
         if (k == 0)
         {
-            Segment(Row("dagger", CandyStyle.Red, "Traitors"), new[] { "1", "2", "3" }, null, MatchSettings.Traitors - 1, _ => { },
-                new[] { true, false, false });
+            Segment(Row("dagger", CandyStyle.Red, "Traitors"), new[] { "1", "2", "3" }, null, MatchSettings.Traitors - 1, v => MatchSettings.Traitors = v + 1);
             Segment(Row("clock", CandyStyle.Blue, "Time of Day"), new[] { "", "", "" }, new[] { "sun", "moon", "question" },
                 (int)MatchSettings.TimeOfDay switch { 0 => 0, 1 => 1, _ => 2 },
                 v => MatchSettings.TimeOfDay = v == 0 ? TimeOfDayChoice.Day : v == 1 ? TimeOfDayChoice.Night : TimeOfDayChoice.Random);
@@ -517,7 +547,7 @@ public class HomeScreen : MonoBehaviour
         else if (k == 1)
         {
             Stepper(Row("dagger", CandyStyle.Red, "Knock-out Wait"), () => MatchSettings.KillCooldown, v => MatchSettings.KillCooldown = v, 5, "s");
-            Segment(Row("question", CandyStyle.Navy, "Traitors"), new[] { "1", "2", "3" }, null, 0, _ => { }, new[] { true, false, false });
+            Segment(Row("question", CandyStyle.Navy, "Traitors"), new[] { "1", "2", "3" }, null, MatchSettings.Traitors - 1, v => MatchSettings.Traitors = v + 1);
         }
         else
         {

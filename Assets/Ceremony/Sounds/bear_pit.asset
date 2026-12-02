@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: bear_pit
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: snore
+    clips:
+    - {fileID: 8300000, guid: d69374c341a846d4a8634f3801e067b5, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: thud
+    clips:
+    - {fileID: 8300000, guid: 34ef50b7e408dd748a0357a6101b494a, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: growl
+    clips:
+    - {fileID: 8300000, guid: 2ca175a29e02db445806f66e67d3dd83, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: roar_small
+    clips:
+    - {fileID: 8300000, guid: ed2f14c3be1134441bda7fa8af28f052, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: fight
+    clips:
+    - {fileID: 8300000, guid: a546a06a03107b9409963f0bef1a2323, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: bonk
+    clips:
+    - {fileID: 8300000, guid: 1a5b4d34d8f948547a9d1927c3de50a1, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: boing
+    clips:
+    - {fileID: 8300000, guid: 16ee7425bcf8e27408ae37fb0a3c7226, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: hmph
+    clips:
+    - {fileID: 8300000, guid: 0f994ca1b9ab01947a517fb74f049178, type: 3}
+    volume: 1
+    pitchJitter: 0.06

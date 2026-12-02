@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1ac51a62daa74e468bafaaa87af20a2, type: 3}
+  m_Name: dungeon
+  m_EditorClassIdentifier: Assembly-CSharp::JudgmentDefinition
+  id: dungeon
+  displayName: The Dungeon
+  icon: {fileID: 4335073182734926951, guid: 8f1c39c3f14b50c4e95f008db6460bb6, type: 3}
+  description: A trapdoor opens... down into the dark! Only blinking eyes remain.
+  tier: 0
+  price: 0
+  currency: 0
+  maps: []
+  timeline: {fileID: 11400000, guid: 754f77f1f46ff1d47ac1f58fa07dc6da, type: 2}
+  sounds: {fileID: 11400000, guid: 7f334b6fb5543db48adcd9df4c1e9b48, type: 2}
+  actId: dungeon

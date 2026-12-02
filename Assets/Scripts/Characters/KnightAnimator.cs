@@ -24,6 +24,8 @@ public class KnightAnimator : MonoBehaviour
     [Tooltip("Above this speed (m/s) the knight runs instead of walking.")]
     public float runSpeed = 4.6f;
     public float crossFade = 0.12f;
+    [Tooltip("Scales the animation speed (slow motion in the Victory Ceremony).")]
+    public float speedMultiplier = 1f;
 
     Character character;
     Vector3 lastPos;
@@ -119,7 +121,7 @@ public class KnightAnimator : MonoBehaviour
             }
             else want = idleState;
         }
-        animator.speed = animSpeed;
+        animator.speed = animSpeed * speedMultiplier;
         if (want != current)
         {
             bool oneShot = want == Attack || System.Array.IndexOf(Deaths, want) >= 0;

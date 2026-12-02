@@ -202,7 +202,9 @@ public class GameUI : MonoBehaviour
             {
                 roleText.text = "TRAITOR";
                 roleText.color = TraitorRed;
-                roleHint.text = "Knock out knights. Use secret passages.";
+                var mates = gm.Traitors.Where(t => t != p).Select(t => t.displayName).ToList();
+                roleHint.text = mates.Count == 0 ? "Knock out knights. Use secret passages."
+                    : $"Knock out knights. Fellow Traitor{(mates.Count > 1 ? "s" : "")}: <color=#ffb3b8>{string.Join(", ", mates)}</color>";
                 choresText.text = "<color=#ffb3b8>Fake chores</color>\n" + (p.tasks.Count == 0 ? "(all faked)" : string.Join("\n", p.tasks.Select(t => "• " + t.Label)));
             }
             else
@@ -422,6 +424,24 @@ public class GameUI : MonoBehaviour
 
     // ---------------- Results ----------------
 
+    /// <summary>Big VICTORY / DEFEAT banner over the castle for a moment before the Throne Room loads.</summary>
+    public void ShowEndBanner(bool win, string reason)
+    {
+        CloseMinigame();
+        HideMeeting();
+        ShowCaption(null);
+        SetPlayerLocked(true);
+        safe.gameObject.SetActive(false);
+        EndPanel = UIKit.Stretch(root, "EndBanner", win ? new Color(0.04f, 0.1f, 0.18f, 0.35f) : new Color(0.16f, 0.02f, 0.06f, 0.4f)).gameObject;
+        var t = EndPanel.transform;
+        Candy.TextAt(t, win ? "VICTORY!" : "DEFEAT", 190, new Vector2(0.5f, 0.5f), new Vector2(0, 90), new Vector2(1800, 230),
+            color: win ? Candy.GoldText : Candy.H("ff5a64"));
+        var r = Candy.TextAt(t, reason, 50, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1700, 120));
+        r.textWrappingMode = TextWrappingModes.Normal;
+        Candy.TextAt(t, "To the Throne Room...", 44, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1200, 70), color: Candy.H("cfc8f5"));
+    }
+
+    /// <summary>Results without the ceremony (Settings → Skip ceremony): MVP, XP, coins, PLAY AGAIN / LOBBY.</summary>
     public void ShowEnd(bool win, string reason, string traitorName)
     {
         CloseMinigame();
@@ -429,22 +449,6 @@ public class GameUI : MonoBehaviour
         ShowCaption(null);
         SetPlayerLocked(true);
         safe.gameObject.SetActive(false);
-        EndPanel = UIKit.Stretch(root, "EndScreen", win ? new Color(0.04f, 0.1f, 0.18f, 0.45f) : new Color(0.16f, 0.02f, 0.06f, 0.5f)).gameObject;
-        var t = EndPanel.transform;
-        Candy.IconAt(t, win ? "trophy" : "dagger", new Vector2(0.5f, 1), new Vector2(0, -60), 150);
-        Candy.TextAt(t, win ? "VICTORY!" : "DEFEAT", 190, new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(1800, 230),
-            color: win ? Candy.GoldText : Candy.H("ff5a64"));
-        var card = Candy.Card(t, "Reason", Candy.PanelNavy, new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1500, 250));
-        var r = Candy.Text(card, reason, 46, Color.white, TextAlignmentOptions.Center, true, Candy.Fill(card, "Reason", 24));
-        r.textWrappingMode = TextWrappingModes.Normal;
-        r.rectTransform.offsetMin = new Vector2(24, 90);
-        var who = Candy.TextAt(card, $"The Traitor was {traitorName}.", 42, new Vector2(0.5f, 0), new Vector2(40, 60), new Vector2(1200, 60),
-            color: Candy.H("ffb3b8"));
-        var traitor = GameManager.I ? GameManager.I.Traitor : null;
-        if (traitor) Candy.Portrait(card, traitor.color, new Vector2(0.5f, 0), new Vector2(-who.GetPreferredValues().x / 2f - 30, 60), 96);
-        Candy.Button(t, CandyStyle.Gold, "PLAY AGAIN", "play", new Vector2(0.5f, 0), new Vector2(220, 90), new Vector2(560, 150),
-            () => GameManager.I?.Restart(), 64, false, "PLAY AGAIN");
-        Candy.Button(t, CandyStyle.Blue, "HOME", "home", new Vector2(0.5f, 0), new Vector2(-260, 90), new Vector2(380, 150),
-            () => GameManager.I?.GoHome(), 60, false, "HOME");
+        EndPanel = ResultsScreen.Build(root, () => GameManager.I?.Restart(), () => { MatchSettings.OpenLobbyOnLoad = true; GameManager.I?.GoHome(); }, traitorName);
     }
 }

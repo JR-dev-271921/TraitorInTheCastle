@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: dunking_chair
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: splash
+    clips:
+    - {fileID: 8300000, guid: c0e478112a382e946bdd39d41e0b4ac9, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: glub
+    clips:
+    - {fileID: 8300000, guid: a9b3c0ad045a18b4eaad349471565614, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: spit
+    clips:
+    - {fileID: 8300000, guid: 5fa1b43d5c21f15478387a4716e9556b, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: ptoo
+    clips:
+    - {fileID: 8300000, guid: 55f6112d414eae04c8e1b7ed1199c660, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: fish_flop
+    clips:
+    - {fileID: 8300000, guid: b44b16a26fb1fb446adc52f1fe7ca0eb, type: 3}
+    volume: 1
+    pitchJitter: 0.06

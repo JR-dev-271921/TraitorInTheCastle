@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: dragon_swoop
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: wind
+    clips:
+    - {fileID: 8300000, guid: 01f5eb701de4d5542a47302662b01ee8, type: 3}
+    volume: 0.6
+    pitchJitter: 0.06
+  - key: wings_far
+    clips:
+    - {fileID: 8300000, guid: 0d41b3741c110fa4ca02f891f72f65b9, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: roar
+    clips:
+    - {fileID: 8300000, guid: 99be026207ea4a74f8e1f398b3b77634, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: wing_flap
+    clips:
+    - {fileID: 8300000, guid: f35a095fb8d8c1c48865b8c1d440bc17, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: whoosh
+    clips:
+    - {fileID: 8300000, guid: 07f1d16ca8bb61643bfaed44b5f3237a, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: scream
+    clips:
+    - {fileID: 8300000, guid: e966454775d418b429a9ce1960a0ad21, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: poof
+    clips:
+    - {fileID: 8300000, guid: 358e79e662d61de42981fffe089e9419, type: 3}
+    volume: 1
+    pitchJitter: 0.06

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74579f98fc40c4f9c47d475f88ecf5, type: 3}
+  m_Name: walk_plank
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSet
+  entries:
+  - key: shark
+    clips:
+    - {fileID: 8300000, guid: 73ef57ffb077b4546be7876603b93b44, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: waves
+    clips:
+    - {fileID: 8300000, guid: 3dbcbf432b5504e4691632ebc50016e1, type: 3}
+    volume: 0.6
+    pitchJitter: 0.06
+  - key: scream
+    clips:
+    - {fileID: 8300000, guid: e966454775d418b429a9ce1960a0ad21, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: splash
+    clips:
+    - {fileID: 8300000, guid: c0e478112a382e946bdd39d41e0b4ac9, type: 3}
+    volume: 1
+    pitchJitter: 0.06
+  - key: bloop
+    clips:
+    - {fileID: 8300000, guid: 049646a820265574995d14dc03d7439c, type: 3}
+    volume: 1
+    pitchJitter: 0
