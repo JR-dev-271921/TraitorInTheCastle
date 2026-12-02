@@ -18,7 +18,7 @@ public static class PropSetup
 {
     const string TexDir = "Assets/Textures/Props";
     const string MatDir = "Assets/Materials/Props";
-    static readonly string[] Movable = { "DoorL", "DoorR", "Portcullis", "Leaf", "GateL", "GateR" };
+    static readonly string[] Movable = { "DoorL", "DoorR", "Portcullis", "Leaf", "GateL", "GateR", "Bell" };
 
     public static string Batch1()
     {
@@ -180,6 +180,7 @@ public static class PropSetup
             case "CY_TreeOak": Cap(Vector3.zero, 0.35f, 3f); return;                        // trunk only: walk under the canopy
             case "CY_TreePine": Cap(Vector3.zero, 0.3f, 2f); return;
             case "CY_GrassTufts": case "CY_FlowerPots": case "CY_LampPost": return;
+            case "GH_Chandelier": case "GH_Tapestry": case "GH_Banners": case "GH_WallShields": case "GH_LongCarpet": case "KI_SausageHerbs": case "KI_Broom": return;   // hung on walls / ceiling / flat
             case "CY_WashingLine": Box(new Vector3(-1.5f, 0, -0.06f), new Vector3(-1.4f, 2, 0.06f)); Box(new Vector3(1.4f, 0, -0.06f), new Vector3(1.5f, 2, 0.06f)); return;
             case "Arch_Door_Wood":
                 Box(new Vector3(-0.75f, 0, -0.15f), new Vector3(-0.6f, 2.35f, 0.15f)); Box(new Vector3(0.6f, 0, -0.15f), new Vector3(0.75f, 2.35f, 0.15f));

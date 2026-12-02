@@ -81,33 +81,33 @@ Chapel (CH), Herb Garden (HG), Stables (ST), Gatehouse (GA), Watchtower (WT), co
 ## Batch 3: Great Hall (Sheet 3) + Kitchen (Sheet 4). Atlases `Atlas_GreatHall`, `Atlas_Kitchen`
 | # | Prop | Size W×D×H | Room | Budget | Status |
 |---|---|---|---|---|---|
-| GH01 | Golden Throne on Dais (hero) | 3 × 2.4 × 3.3 | GH, TRC | < 3,000 | todo |
-| GH02 | Great Bell in Frame (hero, gameplay) | 2.2 × 1 × 3.2 | GH | < 3,000 | todo |
-| GH03 | Long Feast Table (hero) | 4 × 1.2 × 1.3 | GH | < 3,000 | todo |
-| GH04 | Feast Food Platter | 1.6 × 0.8 × 0.5 | GH | < 1,500 | todo |
-| GH05 | Wooden Bench | 3 × 0.5 × 0.55 | GH | < 300 | todo |
-| GH06 | Chandelier + Candles (task station) | 1.8 × 1.8 × 1.45 | GH | < 1,500 | todo |
-| GH07 | Stone Fireplace + Fire | 2.6 × 1 × 2.6 | GH | < 1,500 | todo |
-| GH08 | Tapestry (castle crest) | 2 × 0.1 × 2.6 | GH, TRC | < 300 | todo |
-| GH09 | Red + Blue Banners | 1.6 × 0.1 × 2.4 | GH, all | < 300 | todo |
-| GH10 | Suit of Armor | 0.8 × 0.6 × 2 | GH, AR | < 1,500 | todo |
-| GH11 | Shields on the Wall | 2.2 × 0.1 × 1.3 | GH, AR | < 600 | todo |
-| GH12 | Candelabra (Fire setup) | 0.6 × 0.6 × 1.5 | GH, CH | < 600 | todo |
-| GH13 | Long Red Carpet | 1.5 × 4 × 0.05 | GH | < 100 | todo |
-| KI01 | Cauldron over Fire (hero, task station) | 1.6 × 1.6 × 1.4 | KI | < 3,000 | todo |
-| KI02 | Roasting Spit + Meat | 2.2 × 0.9 × 1.2 | KI | < 1,500 | todo |
-| KI03 | Pots + Pans Rack | 2 × 0.5 × 2.4 | KI | < 600 | todo |
-| KI04 | Sausages + Herbs | 1.6 × 0.3 × 1.8 | KI | < 600 | todo |
-| KI05 | Chopping Block + Cleaver | 0.8 × 0.8 × 1.25 | KI | < 600 | todo |
-| KI06 | Flour Sacks | 1.2 × 1 × 1 | KI | < 600 | todo |
-| KI07 | Barrels | 1.4 × 0.8 × 1 | KI, CY | < 600 | todo |
-| KI08 | Wine Casks on Cradle | 1.8 × 1 × 1 | KI | < 1,500 | todo |
-| KI09 | Shelves with Clay Crocks | 1.6 × 0.5 × 2 | KI | < 1,500 | todo |
-| KI10 | Bread Oven | 2 × 1.6 × 2.4 | KI | < 1,500 | todo |
-| KI11 | Pie Cooling on Table | 1.2 × 0.8 × 1.3 | KI | < 600 | todo |
-| KI12 | Basket of Vegetables | 1.3 × 0.6 × 0.95 | KI | < 600 | todo |
-| KI13 | Broom | 0.5 × 0.4 × 1.5 | KI, ST | < 300 | todo |
-| KI14 | Wooden Bucket | 0.5 × 0.5 × 0.6 | KI, CY, ST | < 300 | todo |
+| GH01 | Golden Throne on Dais (hero) | 3 × 2.4 × 3.3 | GH, TRC | < 3,000 | modeled (prefab ready) |
+| GH02 | Great Bell in Frame (hero, gameplay) | 2.2 × 1 × 3.2 | GH | < 3,000 | modeled (prefab ready) |
+| GH03 | Long Feast Table (hero) | 4 × 1.2 × 1.3 | GH | < 3,000 | modeled (prefab ready) |
+| GH04 | Feast Food Platter | 1.6 × 0.8 × 0.5 | GH | < 1,500 | modeled (prefab ready) |
+| GH05 | Wooden Bench | 3 × 0.5 × 0.55 | GH | < 300 | modeled (prefab ready) |
+| GH06 | Chandelier + Candles (task station) | 1.8 × 1.8 × 1.45 | GH | < 1,500 | modeled (prefab ready) |
+| GH07 | Stone Fireplace + Fire | 2.6 × 1 × 2.6 | GH | < 1,500 | modeled (prefab ready) |
+| GH08 | Tapestry (castle crest) | 2 × 0.1 × 2.6 | GH, TRC | < 300 | modeled (prefab ready) |
+| GH09 | Red + Blue Banners | 1.6 × 0.1 × 2.4 | GH, all | < 300 | modeled (prefab ready) |
+| GH10 | Suit of Armor | 0.8 × 0.6 × 2 | GH, AR | < 1,500 | modeled (prefab ready) |
+| GH11 | Shields on the Wall | 2.2 × 0.1 × 1.3 | GH, AR | < 600 | modeled (prefab ready) |
+| GH12 | Candelabra (Fire setup) | 0.6 × 0.6 × 1.5 | GH, CH | < 600 | modeled (prefab ready) |
+| GH13 | Long Red Carpet | 1.5 × 4 × 0.05 | GH | < 100 | modeled (prefab ready) |
+| KI01 | Cauldron over Fire (hero, task station) | 1.6 × 1.6 × 1.4 | KI | < 3,000 | modeled (prefab ready) |
+| KI02 | Roasting Spit + Meat | 2.2 × 0.9 × 1.2 | KI | < 1,500 | modeled (prefab ready) |
+| KI03 | Pots + Pans Rack | 2 × 0.5 × 2.4 | KI | < 600 | modeled (prefab ready) |
+| KI04 | Sausages + Herbs | 1.6 × 0.3 × 1.8 | KI | < 600 | modeled (prefab ready) |
+| KI05 | Chopping Block + Cleaver | 0.8 × 0.8 × 1.25 | KI | < 600 | modeled (prefab ready) |
+| KI06 | Flour Sacks | 1.2 × 1 × 1 | KI | < 600 | modeled (prefab ready) |
+| KI07 | Barrels (= CY_Barrels, shared) | 1.4 × 0.8 × 1 | KI, CY | < 600 | modeled (prefab ready) |
+| KI08 | Wine Casks on Cradle | 1.8 × 1 × 1 | KI | < 1,500 | modeled (prefab ready) |
+| KI09 | Shelves with Clay Crocks | 1.6 × 0.5 × 2 | KI | < 1,500 | modeled (prefab ready) |
+| KI10 | Bread Oven | 2 × 1.6 × 2.4 | KI | < 1,500 | modeled (prefab ready) |
+| KI11 | Pie Cooling on Table | 1.2 × 0.8 × 1.3 | KI | < 600 | modeled (prefab ready) |
+| KI12 | Basket of Vegetables | 1.3 × 0.6 × 0.95 | KI | < 600 | modeled (prefab ready) |
+| KI13 | Broom | 0.5 × 0.4 × 1.5 | KI, ST | < 300 | modeled (prefab ready) |
+| KI14 | Wooden Bucket | 0.5 × 0.5 × 0.6 | KI, CY, ST | < 300 | modeled (prefab ready) |
 
 ## Batch 4: Library + Treasury + Forge + Armoury (**proposal: no sheet**)
 | Room | Props | Status |
