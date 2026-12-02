@@ -185,3 +185,25 @@ clips in the `SoundSet` assets (`Assets/Ceremony/Sounds`) keeping the keys:
   instancing, no specular/reflections), ASTC 6x6 on mobile, mesh compression Medium, Read/Write off, lightmap UVs,
   prefabs in `Assets/Prefabs/Props/<Batch>/` with LOD transitions, box/capsule colliders (openings get piers + lintel),
   static flags except movable parts. Review scene: `Assets/Scenes/Dev/PropReview.unity` (`AgentScripts/PropReview.cs`).
+- **Knight scale (art pass): the Sallet Knight is 1.1 m** to the helmet top (prefab model scale 0.743), matching the 1 m
+  knight of the concept sheets. Castle characters: CharacterController / nav agent height 1.15 m, radius 0.3; name tags
+  at 1.55 m; follow camera offset (0, 5.8, -6.8). Staged scenes built around the old 1.92 m knight (Home, Lobby, Throne
+  Room ceremony) enlarge only the visual model with `KnightSize.Enlarge`.
+- **Prop shader `TITC/ToonProp`** (`Assets/Shaders/ToonProp.shader`): the knight's toon ramp + #14112a inverted-hull
+  outline (smoothed normals baked into tangents by `PropImportPostprocessor`), sRGB atlas where alpha 0.5 marks glowing
+  swatches (glass, fire, candles), baked lightmaps (Day/Night scenarios), main-light shadows when the tier allows,
+  ShadowCaster + Meta passes. Materials: `M_ArchTrim` (outline), `M_ArchTrim_Flat` (floors, carpets: no seams),
+  `M_ArchTrim_Dark`/`_FlatDark` (dungeon), `M_Props` / `M_Props_Flat` (shared 2048 prop atlas for Batches 2-6).
+- **Castle** (`AgentScripts/BuildCastle.cs`): `KitMap` maps the old kit names onto the art-pass architecture (battlement
+  walls, 4/3-scaled corner, doorways, Great Hall archway for wide gates, windows / stained glass in the Chapel and Great
+  Hall, pillars for corner posts, torch sconces facing out of the wall); floors are 2 m tiles per room (terracotta Kitchen,
+  cobble Courtyard/Gatehouse, planks Library/Stables loft, flagstone elsewhere), merged per region using LOD1;
+  walls merged per run using LOD0. `BuildProps` dresses every room with the batch prefabs along walls and in corners,
+  keeping doorways, paths and task-station stand points clear; task stations, VisualTasks (chapel bells, watchtower
+  banner), the Great Bell, the throne and the secret passages (bookshelf, hidden doors, pond, well) use the new models.
+- **Living details**: `Critter` (transform-only animation, sleeps off-screen): chickens wander the Courtyard, horses idle
+  in the Stables, ducks paddle on the moat, birds perch on walls and the watchtower, a cat and a dog idle.
+- **Quality tiers** (`QualityTier`, `AgentScripts/QualitySetup.cs`): Low / Medium / High quality levels with their own URP
+  assets (`Low_RPAsset`: no realtime shadows, render scale 0.7, 2 per-object lights; Medium: hard shadows 25 m, scale
+  0.8; High: soft shadows, scale 1), LOD bias 0.55 / 1.0 / 1.6, half-res textures on Low, half the critters on Low,
+  30 fps on Low, 60 fps on Medium/High. Auto-picked from device RAM on first launch; Home → Settings → Graphics.

@@ -97,7 +97,7 @@ public class CeremonyDirector : MonoBehaviour
         Props.Init(propMaterial, unlitMaterial);
         if (sun) { sunColor = sun.color; sunIntensity = sun.intensity; }
         ambientSky = RenderSettings.ambientSkyColor; ambientEq = RenderSettings.ambientEquatorColor; ambientGround = RenderSettings.ambientGroundColor;
-        Application.targetFrameRate = 60;
+        QualityTier.Apply();                       // frame-rate cap + quality level per tier
         QualitySettings.vSyncCount = 0;
     }
 

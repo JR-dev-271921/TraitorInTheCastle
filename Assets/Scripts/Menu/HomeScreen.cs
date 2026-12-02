@@ -71,7 +71,7 @@ public class HomeScreen : MonoBehaviour
     void Awake()
     {
         I = this;
-        Application.targetFrameRate = 60;
+        QualityTier.Apply();                       // frame-rate cap + quality level per tier
         QualitySettings.vSyncCount = 0;
         if (EventSystem.current == null && FindAnyObjectByType<EventSystem>() == null)
         {
@@ -364,7 +364,7 @@ public class HomeScreen : MonoBehaviour
         var dim = settingsPanel.AddComponent<Button>();
         dim.transition = Selectable.Transition.None;
         dim.onClick.AddListener(() => { Destroy(settingsPanel); settingsPanel = null; });
-        var card = Candy.Card(settingsPanel.transform, "Card", Candy.PanelNavy, UIKit.C, new Vector2(0, -20), new Vector2(1100, 520));
+        var card = Candy.Card(settingsPanel.transform, "Card", Candy.PanelNavy, UIKit.C, new Vector2(0, -20), new Vector2(1100, 690));
         var panel = (RectTransform)card.parent;
         Candy.Ribbon(panel, "SETTINGS", Candy.H("e8343f"), new Vector2(0.5f, 1), new Vector2(0, 40), new Vector2(620, 116), 60);
         Candy.Button(panel, CandyStyle.Red, "", "back", new Vector2(1, 1), new Vector2(26, 26), new Vector2(110, 110),
@@ -382,6 +382,27 @@ public class HomeScreen : MonoBehaviour
         }
         Row(-120, "crown", CandyStyle.Gold, "Skip Victory Ceremony", "Go straight to the results after a match.", GameSettings.SkipCeremony, v => GameSettings.SkipCeremony = v);
         Row(-280, "bell", CandyStyle.Blue, "Sound Effects", "Drums, trumpets, boings and splats.", GameSettings.SfxVolume > 0.5f, v => GameSettings.SfxVolume = v ? 1f : 0f);
+        // graphics tier (auto-picked from the device on first launch)
+        var gr = Candy.Rect(card, "Graphics", new Vector2(0.5f, 1), new Vector2(0, -440), new Vector2(960, 130));
+        Candy.Img(gr, "Bg", "RR", new Color(0.078f, 0.067f, 0.165f, 0.45f));
+        var gi = Candy.Button(gr, CandyStyle.Green, "", "gear", new Vector2(0, 0.5f), new Vector2(20, 3), new Vector2(96, 92), null, 0, false, "Graphics icon");
+        gi.Button.interactable = false;
+        Candy.TextAt(gr, "Graphics", 46, new Vector2(0, 0.5f), new Vector2(140, 18), new Vector2(400, 60), TextAlignmentOptions.Left);
+        Candy.TextAt(gr, "Low saves battery on older phones.", 28, new Vector2(0, 0.5f), new Vector2(140, -30), new Vector2(460, 44), TextAlignmentOptions.Left, Candy.H("cfc8f5"));
+        var tierButtons = new List<CandyButton>();
+        foreach (GraphicsTier tier in System.Enum.GetValues(typeof(GraphicsTier)))
+        {
+            var tt = tier;
+            var b = Candy.Button(gr, QualityTier.Current == tier ? CandyStyle.Gold : CandyStyle.Navy, tier.ToString().ToUpperInvariant(), null, new Vector2(1, 0.5f),
+                new Vector2(-24 - (2 - (int)tier) * 150, 3), new Vector2(140, 80), null, 30, false, "Graphics " + tier);
+            b.transform.GetComponent<RectTransform>().pivot = new Vector2(1, 0.5f);
+            tierButtons.Add(b);
+            b.Button.onClick.AddListener(() =>
+            {
+                QualityTier.Set(tt);
+                for (int j = 0; j < tierButtons.Count; j++) Candy.SetStyle(tierButtons[j], j == (int)tt ? CandyStyle.Gold : CandyStyle.Navy);
+            });
+        }
     }
 
     /// <summary>Wardrobe (for now): roll a new colour + outfit for the player's knight and remember it.</summary>

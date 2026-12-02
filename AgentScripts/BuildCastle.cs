@@ -143,7 +143,13 @@ public static class BuildCastle
         BuildActorsAndSystems();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        // keep Home / ThroneRoom; just make sure the castle is in the list (after Home)
+        if (!EditorBuildSettings.scenes.Any(s => s.path == ScenePath))
+        {
+            var list = EditorBuildSettings.scenes.ToList();
+            list.Insert(Mathf.Min(1, list.Count), new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = list.ToArray();
+        }
         AssetDatabase.SaveAssets();
 
         var tri = NavMesh.CalculateTriangulation();
@@ -341,14 +347,52 @@ public static class BuildCastle
     static bool KitFloor(Region r) => r.name != "Herb Garden";   // the garden keeps its grass
     static bool IsDark(Region r) => r.wall && r.wall.name == "DarkStone";
 
-    static GameObject KitPrefab(string n) => AssetDatabase.LoadAssetAtPath<GameObject>($"{KitPrefabDir}/{n}.prefab");
+    // Art pass: old castle-kit piece names -> concept-sheet architecture (Assets/Prefabs/Props/Batch1_Architecture).
+    // (prefab, scale, extra yaw). The old kit stays in git history; Gate_Portcullis keeps the old piece.
+    static readonly Dictionary<string, (string prefab, Vector3 scale, float yaw)> KitMap = new Dictionary<string, (string, Vector3, float)>
+    {
+        ["Wall_Straight"] = ("Arch_Wall_Battlements", Vector3.one, 0f),
+        ["Wall_Short"] = ("Arch_Wall_Battlements", new Vector3(0.5f, 1f, 1f), 0f),
+        ["Wall_Window"] = ("Arch_Wall_Window", new Vector3(4f / 3f, 1f, 1f), 0f),
+        ["Wall_StainedGlass"] = ("Arch_Wall_StainedGlass", new Vector3(4f / 3f, 1f, 1f), 0f),
+        ["Wall_Corner"] = ("Arch_Wall_Corner", new Vector3(4f / 3f, 1f, 4f / 3f), 0f),
+        ["Wall_CornerPost"] = ("Arch_Pillar_Stone", new Vector3(0.75f, 0.85f, 0.75f), 0f),
+        ["Wall_Doorway"] = ("Arch_Wall_Doorway", Vector3.one, 0f),
+        ["Wall_Archway_Wide"] = ("Arch_GreatHall_Archway", Vector3.one, 0f),
+        ["Floor_Stone"] = ("Arch_Floor_Stone", new Vector3(2f, 1f, 2f), 0f),
+        ["Floor_Wood"] = ("Arch_Floor_Wood", new Vector3(2f, 1f, 2f), 0f),
+        ["Floor_Cobble"] = ("Arch_Floor_Cobble", new Vector3(2f, 1f, 2f), 0f),
+        ["Floor_Terracotta"] = ("Arch_Floor_Terracotta", new Vector3(2f, 1f, 2f), 0f),
+        ["Pillar_Stone"] = ("Arch_Pillar_Stone", Vector3.one, 0f),
+        ["Torch_Sconce"] = ("Arch_Torch_Sconce", Vector3.one, 0f),
+    };
+
+    static GameObject KitPrefab(string n) => KitMap.TryGetValue(n, out var m) ? PropPrefab(m.prefab)
+        : AssetDatabase.LoadAssetAtPath<GameObject>($"{KitPrefabDir}/{n}.prefab");
 
     static GameObject KitInstance(string n, Transform parent, Vector3 pos, float yaw, Vector3? scale = null)
     {
+        var map = KitMap.TryGetValue(n, out var m) ? m : (null, Vector3.one, 0f);
         var go = (GameObject)PrefabUtility.InstantiatePrefab(KitPrefab(n), parent);
-        go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
-        if (scale.HasValue) go.transform.localScale = scale.Value;
+        go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw + map.Item3, 0));
+        go.transform.localScale = Vector3.Scale(scale ?? Vector3.one, map.Item2);
         return go;
+    }
+
+    static string FloorFor(string region, bool wood) =>
+        wood || region == "Library" ? "Floor_Wood" : region == "Kitchen" ? "Floor_Terracotta"
+        : region == "Courtyard" || region == "Gatehouse" || region == "Gate Passage" ? "Floor_Cobble" : "Floor_Stone";
+
+    /// <summary>A tinted copy of a toon material (darker dungeon stone).</summary>
+    static Material ToonVariant(Material src, string name, Color tint)
+    {
+        string p = $"Assets/Materials/Props/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+        if (!m) { m = new Material(src); AssetDatabase.CreateAsset(m, p); }
+        m.CopyPropertiesFromMaterial(src);
+        m.SetColor("_BaseColor", tint);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     static bool KitTorchBlocked(Vector3 p)
@@ -367,7 +411,7 @@ public static class BuildCastle
     {
         var go = (GameObject)PrefabUtility.InstantiatePrefab(KitPrefab("Torch_Sconce"), parent);
         go.name = "Torch";
-        go.transform.SetPositionAndRotation(wallPoint + Vector3.up * 1.42f, Quaternion.LookRotation(outward));
+        go.transform.SetPositionAndRotation(wallPoint + Vector3.up * 1.15f, Quaternion.LookRotation(-outward));   // art-pass sconce faces -Z
         var sc = go.GetComponentInChildren<TorchSconce>(true);
         sc.bakedLight.range = range;
         dynamicObjects.Add(sc.flame);
@@ -379,13 +423,14 @@ public static class BuildCastle
     /// Merges every kit mesh under <paramref name="group"/> into one static mesh asset (with fresh lightmap UVs)
     /// and replaces the group with a single renderer. Mobile: one renderer per wall run / floor.
     /// </summary>
-    static GameObject Combine(Transform group, string name, Material mat, Transform parent, int layer)
+    static GameObject Combine(Transform group, string name, Material mat, Transform parent, int layer, string lod = "_LOD0")
     {
         var cis = new List<CombineInstance>();
         int verts = 0;
         foreach (var mf in group.GetComponentsInChildren<MeshFilter>())
         {
             if (!mf.sharedMesh) continue;
+            if (mf.name.Contains("_LOD") && !mf.name.EndsWith(lod)) continue;        // one LOD of each art-pass piece
             cis.Add(new CombineInstance { mesh = mf.sharedMesh, subMeshIndex = 0, transform = mf.transform.localToWorldMatrix });
             verts += mf.sharedMesh.vertexCount;
         }
@@ -414,8 +459,10 @@ public static class BuildCastle
         AssetDatabase.CreateFolder("Assets/Models/CastleKit", "Combined");
         combinedCount = 0;
         var kitRoot = new GameObject("Castle Kit").transform; kitRoot.SetParent(castle);
-        var kitMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/CastleKit.mat");
-        var darkMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/CastleKit_Dark.mat");
+        var kitMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Props/M_ArchTrim.mat");
+        var darkMat = ToonVariant(kitMat, "M_ArchTrim_Dark", new Color(0.55f, 0.52f, 0.62f));
+        var kitFlat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Props/M_ArchTrim_Flat.mat");
+        var darkFlat = ToonVariant(kitFlat, "M_ArchTrim_FlatDark", new Color(0.55f, 0.52f, 0.62f));
         var flatMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/KitStoneFlat.mat");
         Material MatFor(int reg) => IsDark(regions[reg]) ? darkMat : kitMat;
 
@@ -426,15 +473,15 @@ public static class BuildCastle
             var reg = regions[grp.Key];
             var tmp = new GameObject("tmp").transform;
             foreach (var (_, r) in grp)
-                for (float x = r.xMin; x < r.xMax - 0.01f; x += 4f)
-                    for (float z = r.yMin; z < r.yMax - 0.01f; z += 4f)
+                for (float x = r.xMin; x < r.xMax - 0.01f; x += 2f)
+                    for (float z = r.yMin; z < r.yMax - 0.01f; z += 2f)
                     {
-                        float w = Mathf.Min(4f, r.xMax - x), d = Mathf.Min(4f, r.yMax - z);
+                        float w = Mathf.Min(2f, r.xMax - x), d = Mathf.Min(2f, r.yMax - z);
                         var centre = new Vector2(x + w / 2, z + d / 2);
                         bool wood = reg.name == "Library" || (reg.name == "Stables" && StablesLoft.Contains(centre));
-                        KitInstance(wood ? "Floor_Wood" : "Floor_Stone", tmp, new Vector3(x, 0, z), 0f, new Vector3(w / 4f, 1f, d / 4f));
+                        KitInstance(FloorFor(reg.name, wood), tmp, new Vector3(x, 0, z), 0f, new Vector3(w / 4f, 1f, d / 4f));   // 2 m art-pass tiles (map scale x2)
                     }
-            Combine(tmp, "Floor " + reg.name, MatFor(grp.Key), floorRoot, 0);
+            Combine(tmp, "Floor " + reg.name, IsDark(reg) ? darkFlat : kitFlat, floorRoot, 0, "_LOD1");
         }
 
         // ---- Corners: Wall_Corner where both runs leave room for its 4 m arms, else a corner post.
@@ -499,7 +546,7 @@ public static class BuildCastle
                 {
                     float pieceMid = v + 2f * scale;
                     bool win = allowWindows && q % 3 == 1 && scale < 1.05f && !torchAt.Any(t => Mathf.Abs(t - pieceMid) < 1.3f);
-                    KitInstance(win ? "Wall_Window" : "Wall_Straight", tmp, At(v), yaw, new Vector3(scale, 1f, 1f));
+                    KitInstance(win ? (reg.name == "Chapel" || reg.name == "Great Hall" ? "Wall_StainedGlass" : "Wall_Window") : "Wall_Straight", tmp, At(v), yaw, new Vector3(scale, 1f, 1f));
                     if (win) windows++;
                 }
                 if (rem > 0.01f)
@@ -863,299 +910,255 @@ public static class BuildCastle
 
     // ---------------- Props & stations ----------------
 
+    // ---------------- Props (art pass: concept-sheet prefabs, Assets/Prefabs/Props) ----------------
+
+    static readonly Dictionary<string, string> propPaths = new Dictionary<string, string>();
+    static readonly string[] MovableParts = { "DoorL", "DoorR", "Portcullis", "Leaf", "GateL", "GateR", "Bell", "Bells", "Banner", "Door", "Lid", "Bellows", "Wheel", "Head", "Tail", "WingL", "WingR" };
+
+    static GameObject PropPrefab(string name)
+    {
+        if (propPaths.Count == 0)
+            foreach (var p in System.IO.Directory.GetFiles("Assets/Prefabs/Props", "*.prefab", System.IO.SearchOption.AllDirectories))
+                propPaths[System.IO.Path.GetFileNameWithoutExtension(p)] = p.Replace(System.IO.Path.DirectorySeparatorChar, '/');
+        return propPaths.TryGetValue(name, out var path) ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
+    }
+
+    /// <summary>Place a prop prefab (front faces -Z at yaw 0). Flames and moving parts stay dynamic (not static-batched).</summary>
+    static GameObject Place(string name, Transform parent, float x, float z, float yaw = 0f, float y = 0f, float scale = 1f)
+    {
+        var pf = PropPrefab(name);
+        if (!pf) { Debug.LogWarning($"[Build] missing prop {name}"); return null; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, parent);
+        go.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(0, yaw, 0));
+        go.transform.localScale = Vector3.one * scale;
+        foreach (var sc in go.GetComponentsInChildren<TorchSconce>(true)) { if (sc.flame) dynamicObjects.Add(sc.flame); if (sc.fire) dynamicObjects.Add(sc.fire.gameObject); }
+        foreach (var t in go.GetComponentsInChildren<Transform>(true))
+            if (MovableParts.Any(m => t.name == m || t.name.EndsWith("_" + m))) dynamicObjects.Add(t.gameObject);
+        return go;
+    }
+
+    static GameObject AddCritter(string name, Transform parent, float x, float z, Critter.Mode mode, float yaw = 0f, float y = 0f, float radius = 3f, float speed = 0.8f)
+    {
+        var go = Place(name, parent, x, z, yaw, y);
+        if (!go) return null;
+        dynamicObjects.Add(go);
+        var c = go.AddComponent<Critter>(); c.mode = mode; c.radius = radius; c.speed = speed;
+        return go;
+    }
+
     static void BuildProps(Transform castle)
     {
-        var wood = Mat("Wood", new Color(0.42f, 0.27f, 0.15f));
-        var darkWood = Mat("DarkWood", new Color(0.26f, 0.16f, 0.09f));
-        var iron = Mat("Iron", new Color(0.15f, 0.15f, 0.17f), 0.6f, 0.4f);
-        var gold = Mat("Gold", new Color(0.95f, 0.72f, 0.2f), 0.8f, 0.7f);
-        var bronze = Mat("Bronze", new Color(0.7f, 0.45f, 0.2f), 0.7f, 0.6f);
-        var red = Mat("Banner", new Color(0.6f, 0.08f, 0.08f));
-        var blue = Mat("BannerBlue", new Color(0.12f, 0.2f, 0.55f));
-        var leaf = Mat("Leaf", new Color(0.2f, 0.42f, 0.18f));
-        var hay = Mat("Hay", new Color(0.85f, 0.72f, 0.35f));
-        var stone = Mat("PropStone", new Color(0.55f, 0.53f, 0.5f));
-        var water = Mat("Water", new Color(0.1f, 0.25f, 0.38f), 0.1f, 0.95f);
-        var cloth = Mat("Sack", new Color(0.7f, 0.62f, 0.45f));
-        var paper = Mat("Parchment", new Color(0.9f, 0.85f, 0.7f));
-        var paperWhite = Mat("CandleWax", new Color(0.95f, 0.92f, 0.82f));
-        var books = Mat("Books", new Color(0.45f, 0.18f, 0.12f));
-        var steel = Mat("Steel", new Color(0.7f, 0.72f, 0.75f), 0.8f, 0.6f);
-        var soil = Mat("Soil", new Color(0.3f, 0.2f, 0.12f));
-        var horse = Mat("Horse", new Color(0.4f, 0.26f, 0.15f));
-
         Transform G(string n) { var t = new GameObject(n).transform; t.SetParent(castle); return t; }
+        var iron = Mat("Iron", new Color(0.15f, 0.15f, 0.17f), 0.6f, 0.4f);
+        var darkStone = Mat("DarkStone", new Color(0.26f, 0.24f, 0.26f));
 
-        // ---------- Courtyard ----------
+        // ---------- Courtyard (doorways: N x=0, W z=10 / -6, E z=2, S x=-10 / 1) ----------
         var cy = G("Courtyard Props");
-        // Hero well from the castle kit (also the secret-passage exit; its water surface is at y=0.68).
-        var wellGo = KitInstance("Well_Courtyard", cy, Vector3.zero, 0f);
-        // Keep the NavMesh off the well (no islands on its roof or inside the ring).
+        var wellGo = Place("CY_Well", cy, 0, 0);                          // also the secret-passage exit (water at y = 0.9)
         var wellNav = wellGo.AddComponent<NavMeshModifierVolume>();
-        wellNav.center = new Vector3(0, 1.5f, 0); wellNav.size = new Vector3(3.6f, 5f, 3.6f); wellNav.area = 1; // Not Walkable
-        Cart(cy, new Vector3(-14, 0, 12), 20f, wood, darkWood, hay);
-        Cart(cy, new Vector3(14, 0, -11), -35f, wood, darkWood, cloth);
-        Box(cy, "Crate", new Vector3(17, 0.6f, 15), Vector3.one * 1.2f, wood);
-        Box(cy, "Crate", new Vector3(18.3f, 0.6f, 15.2f), Vector3.one * 1.2f, wood);
-        Box(cy, "Crate", new Vector3(17.6f, 1.8f, 15.1f), Vector3.one * 1.2f, wood);
-        Box(cy, "Crate", new Vector3(-17, 0.5f, -14), Vector3.one * 1f, wood);
-        Box(cy, "Crate", new Vector3(-18.5f, 0.5f, -15), Vector3.one * 1f, wood);
+        wellNav.center = new Vector3(0, 1.5f, 0); wellNav.size = new Vector3(3.2f, 5f, 3.2f); wellNav.area = 1;
         Station("Draw Water", "Courtyard", MiniGameKind.DrawWater, "", new Vector3(0, 0, 1.8f), new Vector3(0, 0, 3.1f));
-        foreach (var p in new[] { new Vector3(-10, 0, 15), new Vector3(10, 0, 15), new Vector3(-10, 0, -15), new Vector3(10, 0, -15), new Vector3(-19, 0, -3), new Vector3(19, 0, 3) })
-            LampPost(cy, p);
+        Place("CY_MarketStall", cy, 15.5f, 17.6f);
+        Place("CY_FruitCrates", cy, 19.4f, 13.5f, -90f);
+        Place("CY_HayCart", cy, -14f, 14.5f, 160f);
+        Place("CY_Haystack", cy, -19.2f, 17.6f);
+        Place("CY_ChickenCoop", cy, -18.4f, -15.5f, 45f);
+        Place("CY_WashingLine", cy, -16.5f, -19.2f);
+        Place("CY_NoticeBoard", cy, 7.5f, 19.4f);
+        Place("CY_FlowerBed", cy, -6.5f, 19.2f); Place("CY_FlowerBed", cy, 13f, -19.2f, 180f);
+        Place("CY_FlowerPots", cy, 20.8f, 6.5f, -90f); Place("CY_FlowerPots", cy, -20.8f, 2.5f, 90f);
+        Place("CY_Bench", cy, -5.5f, -18.8f, 180f); Place("CY_Bench", cy, 20.7f, -5f, 90f);
+        Place("CY_WaterTrough", cy, 12.5f, -12.5f, 90f);
+        Place("CY_HitchingPost", cy, 15.5f, -12.5f, 90f);
+        Place("CY_KnightStatue", cy, 18.5f, -17.5f, 45f);
+        Place("CY_Crates", cy, 18.2f, 9.5f, 90f); Place("CY_Barrels", cy, -19.8f, -12f, 90f);
+        Place("CY_TreeOak", cy, -19.5f, -1.5f); Place("CY_TreePine", cy, 20f, 17.8f);
+        Place("CY_Bush", cy, -12.5f, -19.0f); Place("CY_BushRound", cy, 4.5f, -19.2f);
+        foreach (var p in new[] { new Vector2(-10, 15), new Vector2(10, 15), new Vector2(-10, -15), new Vector2(10, -15), new Vector2(-19, -3.5f), new Vector2(19, 3.5f) })
+            Place("CY_LampPost", cy, p.x, p.y, 0f, 0f, 1.05f);
+        foreach (var p in new[] { new Vector2(-15, -12), new Vector2(-13.5f, -14.5f), new Vector2(-16.5f, -10.5f), new Vector2(-12, -11) })
+            AddCritter("LV_Chicken", cy, p.x, p.y, Critter.Mode.Wander, Random.Range(0, 360f), 0f, 3.5f, 0.7f);
+        AddCritter("LV_Cat", cy, 6.2f, -18.9f, Critter.Mode.Idle, 200f);
+        AddCritter("LV_Dog", cy, -8.5f, 13.5f, Critter.Mode.Idle, 140f);
 
-        // ---------- Great Hall ----------
+        // ---------- Great Hall (main doors S x=0; servants' door W z=58; library E z=48) ----------
         var gh = G("Great Hall Props");
         foreach (var x in new[] { -10f, 10f })
-        {
-            Box(gh, "Feast Table", new Vector3(x, 0.45f, 46), new Vector3(2.2f, 0.9f, 16), wood);
-            Box(gh, "Bench", new Vector3(x - 1.8f, 0.25f, 46), new Vector3(0.6f, 0.5f, 15), darkWood);
-            Box(gh, "Bench", new Vector3(x + 1.8f, 0.25f, 46), new Vector3(0.6f, 0.5f, 15), darkWood);
-            for (int g = 0; g < 4; g++)
-                Prim(gh, "Goblet", PrimitiveType.Cylinder, new Vector3(x, 1.05f, 40 + g * 4), new Vector3(0.2f, 0.15f, 0.2f), gold, collider: false);
-        }
-        Box(gh, "Dais", new Vector3(0, 0.15f, 61.5f), new Vector3(8, 0.3f, 4), AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/KitStoneFlat.mat"));
-        for (float dx = GreatHallDais.xMin; dx < GreatHallDais.xMax - 0.01f; dx += 4f)   // wooden dais floor
-            foreach (var c in KitInstance("Floor_Wood", gh, new Vector3(dx, 0.3f, GreatHallDais.yMin), 0f).GetComponents<Collider>()) Object.DestroyImmediate(c);
+            foreach (var z in new[] { 40f, 44.5f, 49f })
+            {
+                Place("GH_FeastTable", gh, x, z, 90f);
+                Place("GH_Bench", gh, x - 1.15f, z, 90f); Place("GH_Bench", gh, x + 1.15f, z, 90f);
+            }
+        Place("GH_Throne", gh, 0f, 61.6f);
+        foreach (var x in new[] { -3.2f, 3.2f }) Place("GH_Candelabra", gh, x, 61.8f);
         foreach (var x in new[] { -15.5f, 15.5f })
             foreach (var z in new[] { 39f, 47f })
-                KitInstance("Pillar_Stone", gh, new Vector3(x, 0, z), 0f);
-        Box(gh, "Throne Seat", new Vector3(0, 0.8f, 62f), new Vector3(1.8f, 1f, 1.4f), gold);
-        Box(gh, "Throne Back", new Vector3(0, 2.1f, 62.7f), new Vector3(1.8f, 2.6f, 0.3f), gold).GetComponent<Collider>().enabled = false;
-        Box(gh, "Carpet", new Vector3(0, 0.01f, 45), new Vector3(4, 0.02f, 22), red).GetComponent<Collider>().enabled = false;
-        foreach (var x in new[] { -15f, -6f, 6f, 15f })
-            Box(gh, "Banner", new Vector3(x, 2.1f, 63.65f), new Vector3(1.6f, 2.4f, 0.1f), x < 0 ? red : blue).GetComponent<Collider>().enabled = false;
-        foreach (var x in new[] { -3.2f, 3.2f }) // big main doors, swung open
-        {
-            var door = Box(gh, "Main Door", new Vector3(Mathf.Sign(x) * 2.15f, 1.45f, 35.3f), new Vector3(0.2f, 2.9f, 2f), darkWood); // leaves swung open inside the archway
-            door.GetComponent<Collider>().enabled = false;
-        }
+                Place("Arch_Pillar_Stone", gh, x, z);
+        foreach (var z in new[] { 37f, 41f, 45f, 49f, 53f }) Place("GH_LongCarpet", gh, 0f, z).transform.localScale = new Vector3(1.6f, 1f, 1f);
+        foreach (var x in new[] { -15f, -6f, 6f, 15f }) Place("GH_Banners", gh, x, 63.65f);
+        Place("GH_Tapestry", gh, -19.55f, 44f, -90f); Place("GH_Tapestry", gh, 19.55f, 54f, 90f);
+        Place("GH_Fireplace", gh, -19.3f, 51f, -90f);
+        Place("GH_WallShields", gh, 19.6f, 40f, 90f, 1.1f);
+        Place("GH_SuitOfArmor", gh, -18.7f, 61f, 120f); Place("GH_SuitOfArmor", gh, 18.7f, 61f, -120f);
+        Place("GH_FeastPlatter", gh, 7.5f, 62.6f);
         var bell = new GameObject("GreatBell").transform; bell.SetParent(gh); bell.position = new Vector3(14, 0, 58);
-        Box(bell, "Post L", new Vector3(12.6f, 1.75f, 58), new Vector3(0.35f, 3.5f, 0.35f), wood);
-        Box(bell, "Post R", new Vector3(15.4f, 1.75f, 58), new Vector3(0.35f, 3.5f, 0.35f), wood);
-        Box(bell, "Beam", new Vector3(14, 3.4f, 58), new Vector3(3.2f, 0.35f, 0.35f), wood).GetComponent<Collider>().enabled = false;
-        Prim(bell, "Bell", PrimitiveType.Cylinder, new Vector3(14, 2.5f, 58), new Vector3(1.5f, 0.6f, 1.5f), gold, collider: false);
-        Prim(bell, "Bell Lip", PrimitiveType.Cylinder, new Vector3(14, 1.95f, 58), new Vector3(1.8f, 0.08f, 1.8f), gold, collider: false);
-        // Chandelier hanging between the meeting area and the throne.
-        var chand = new GameObject("Chandelier").transform; chand.SetParent(gh); chand.position = new Vector3(0, 3.1f, 55.5f);
-        Prim(chand, "Chandelier Ring", PrimitiveType.Cylinder, new Vector3(0, 3.1f, 55.5f), new Vector3(3f, 0.04f, 3f), iron, collider: false);
-        for (int c = 0; c < 5; c++)
-        {
-            float a = c * Mathf.PI * 2f / 5f;
-            var cp = new Vector3(Mathf.Cos(a) * 1.35f, 3.3f, 55.5f + Mathf.Sin(a) * 1.35f);
-            Prim(chand, "Candle", PrimitiveType.Cylinder, cp, new Vector3(0.14f, 0.2f, 0.14f), paperWhite, collider: false);
-            Fire(chand, cp + Vector3.up * 0.32f, 0.14f, 9f, 2.2f, new Vector3(0, 3.0f, 55.5f), withLight: c == 0);
-        }
+        Place("GH_GreatBell", bell, 14f, 58f);
+        var chand = new GameObject("Chandelier").transform; chand.SetParent(gh); chand.position = new Vector3(0, 2.4f, 55.5f);
+        Place("GH_Chandelier", chand, 0f, 55.5f, 0f, 2.4f);
+        Fire(chand, new Vector3(0.8f, 3.25f, 55.5f), 0.1f, 9f, 2.2f, new Vector3(0, 3.0f, 55.5f));
         Station("Light the Chandelier", "Great Hall", MiniGameKind.Chandelier, "", new Vector3(0, 0, 55.5f), new Vector3(0, 0, 53.6f));
 
-        // ---------- Kitchen ----------
+        // ---------- Kitchen (doors S x=-40, E z=52) ----------
         var k = G("Kitchen Props");
-        Prim(k, "Cauldron", PrimitiveType.Cylinder, new Vector3(-50, 0.6f, 43), new Vector3(1.8f, 0.6f, 1.8f), iron);
-        Prim(k, "Stew", PrimitiveType.Cylinder, new Vector3(-50, 1.21f, 43), new Vector3(1.6f, 0.02f, 1.6f), Mat("Stew", new Color(0.55f, 0.3f, 0.12f)), collider: false);
-        Box(k, "Fireplace", new Vector3(-50, 1.6f, 55.1f), new Vector3(6, 3.2f, 1.6f), Mat("Brick", new Color(0.5f, 0.24f, 0.17f)));
-        Box(k, "Fire", new Vector3(-50, 0.5f, 54.2f), new Vector3(3, 0.8f, 0.3f), flameMat).GetComponent<Collider>().enabled = false;
-        var hearth = new GameObject("Hearth Light").AddComponent<Light>(); hearth.transform.SetParent(k);
-        hearth.transform.position = new Vector3(-50, 1.2f, 53.2f); hearth.type = LightType.Point; hearth.range = 8f; hearth.intensity = 2.2f;
-        hearth.color = new Color(1f, 0.5f, 0.2f); hearth.lightmapBakeType = LightmapBakeType.Baked; hearth.shadows = LightShadows.Hard; // the cooking fire never goes out
-        foreach (var x in new[] { -58f, -42f })
-        {
-            Box(k, "Table", new Vector3(x, 0.45f, 38), new Vector3(4.5f, 0.9f, 1.8f), wood);
-            Prim(k, "Bread", PrimitiveType.Sphere, new Vector3(x + 1, 1.0f, 38), new Vector3(0.5f, 0.25f, 0.35f), hay, collider: false);
-        }
-        foreach (var p in new[] { new Vector3(-62, 0, 52), new Vector3(-61, 0, 50.6f), new Vector3(-62.3f, 0, 49.3f) })
-            Prim(k, "Sack", PrimitiveType.Sphere, p + Vector3.up * 0.5f, new Vector3(0.9f, 1f, 0.8f), cloth);
-        foreach (var p in new[] { new Vector3(-38, 0, 54), new Vector3(-39.3f, 0, 54.2f), new Vector3(-38.5f, 0, 52.8f), new Vector3(-62, 0, 33) })
-            Prim(k, "Barrel", PrimitiveType.Cylinder, p + Vector3.up * 0.6f, new Vector3(1f, 0.6f, 1f), wood);
+        Place("KI_Cauldron", k, -50f, 43f);
         Station("Stir the Stew", "Kitchen", MiniGameKind.StirStew, "", new Vector3(-50, 0, 43), new Vector3(-50, 0, 40.6f));
+        Place("KI_BreadOven", k, -50f, 54.1f);
+        var hearth = new GameObject("Hearth Light").AddComponent<Light>(); hearth.transform.SetParent(k);
+        hearth.transform.position = new Vector3(-50, 1.2f, 52.6f); hearth.type = LightType.Point; hearth.range = 8f; hearth.intensity = 2.2f;
+        hearth.color = new Color(1f, 0.5f, 0.2f); hearth.lightmapBakeType = LightmapBakeType.Baked; hearth.shadows = LightShadows.Hard;
+        Place("KI_CrockShelves", k, -56.5f, 55.6f); Place("KI_PotRack", k, -44.5f, 55.6f);
+        Place("KI_SausageHerbs", k, -36.3f, 45f, 90f);
+        Place("KI_RoastingSpit", k, -58f, 38f); Place("KI_PieTable", k, -42f, 38f);
+        Place("KI_FlourSacks", k, -62.3f, 50.5f, -90f); Place("KI_WineCasks", k, -63f, 44f, -90f);
+        Place("CY_Barrels", k, -62.5f, 33f, -90f); Place("KI_ChoppingBlock", k, -45f, 46f);
+        Place("KI_VegBasket", k, -55f, 46.5f); Place("KI_Broom", k, -63.4f, 40f); Place("KI_Bucket", k, -47.8f, 45.6f);
 
-        // ---------- Library ----------
+        // ---------- Library (doors W z=44, N x=52) ----------
         var lib = G("Library Props");
-        foreach (var p in new[] { new Vector3(44, 0, 40), new Vector3(56, 0, 40), new Vector3(56, 0, 52) })
-            Shelf(lib, p, new Vector3(6, 3f, 0.8f), darkWood, books);
-        Shelf(lib, new Vector3(61.5f, 0, 47), new Vector3(0.8f, 3f, 8), darkWood, books);
-        foreach (var p in new[] { new Vector3(47, 0, 46), new Vector3(47, 0, 51.5f) })
-        {
-            Box(lib, "Reading Desk", p + Vector3.up * 0.45f, new Vector3(2.4f, 0.9f, 1.2f), wood);
-            Prim(lib, "Scroll", PrimitiveType.Cylinder, p + new Vector3(-0.5f, 1f, 0), new Vector3(0.15f, 0.4f, 0.15f), paper, collider: false)
-                .transform.rotation = Quaternion.Euler(0, 0, 90);
-            Prim(lib, "Scroll", PrimitiveType.Cylinder, p + new Vector3(0.4f, 1f, 0.2f), new Vector3(0.15f, 0.35f, 0.15f), paper, collider: false)
-                .transform.rotation = Quaternion.Euler(0, 40, 90);
-        }
-        Prim(lib, "Scroll Pile", PrimitiveType.Cylinder, new Vector3(39, 0.3f, 39), new Vector3(1.2f, 0.3f, 1.2f), paper);
+        foreach (var x in new[] { 42.2f, 43.9f, 57.6f, 59.3f }) Place("LI_Bookshelf", lib, x, 57.65f);
+        foreach (var x in new[] { 44.5f, 46.2f, 54.5f, 56.2f }) Place("LI_Bookshelf", lib, x, 36.35f, 180f);
+        foreach (var z in new[] { 41f, 42.7f, 51.5f, 53.2f }) Place("LI_Bookshelf", lib, 61.65f, z, 90f);
+        Place("LI_ReadingDesk", lib, 47f, 51.5f); Place("LI_ReadingDesk", lib, 47f, 46f);
         Station("Copy the Scroll", "Library", MiniGameKind.CopyScroll, "", new Vector3(47, 0, 51.5f), new Vector3(47, 0, 49.6f));
+        Place("LI_Globe", lib, 56f, 47f); Place("LI_BookPiles", lib, 38.6f, 38.6f);
+        Place("LI_Ladder", lib, 45.3f, 57.3f); Place("LI_CandleStand", lib, 50.5f, 44f); Place("LI_CandleStand", lib, 50.5f, 50f);
 
-        // ---------- Treasury ----------
+        // ---------- Treasury (door S x=48) ----------
         var tr = G("Treasury Props");
-        foreach (var p in new[] { new Vector3(52, 0, 84.5f), new Vector3(55, 0, 84.5f), new Vector3(58.5f, 0, 84), new Vector3(46, 0, 84.5f) })
-        {
-            Box(tr, "Chest", p + Vector3.up * 0.45f, new Vector3(1.4f, 0.9f, 0.9f), darkWood);
-            Box(tr, "Chest Lid", p + Vector3.up * 0.95f, new Vector3(1.45f, 0.12f, 0.95f), gold).GetComponent<Collider>().enabled = false;
-        }
-        foreach (var p in new[] { new Vector3(47, 0, 77.5f), new Vector3(56, 0, 76), new Vector3(57.5f, 0, 79) })
-            Prim(tr, "Coin Pile", PrimitiveType.Sphere, p, new Vector3(1.8f, 0.7f, 1.8f), gold);
-        // Locked gate in front of the vault alcove.
+        Place("TR_ChestOpen", tr, 52f, 84.7f); Place("TR_ChestClosed", tr, 55f, 84.7f); Place("TR_ChestClosed", tr, 58.3f, 84.5f, -15f);
+        Place("TR_GemSacks", tr, 46.2f, 84.6f); Place("TR_CoinPiles", tr, 56f, 76f); Place("TR_CoinPiles", tr, 58f, 79.2f, 40f, 0f, 0.8f);
+        Place("TR_CrownPedestal", tr, 45.4f, 80.5f);
+        foreach (var x in new[] { 51.45f, 53.95f, 56.45f, 58.95f })                       // locked gate in front of the vault alcove
+            foreach (var c in Place("Arch_Gate_Iron", tr, x, 81.5f).GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         var gate = new GameObject("Locked Gate").transform; gate.SetParent(tr);
-        for (float x = 50.2f; x < 60f; x += 0.45f)
-            Prim(gate, "Bar", PrimitiveType.Cylinder, new Vector3(x, 1.6f, 81.5f), new Vector3(0.1f, 1.6f, 0.1f), iron, collider: false);
-        Box(gate, "Gate Rail", new Vector3(55, 3.1f, 81.5f), new Vector3(10, 0.2f, 0.2f), iron).GetComponent<Collider>().enabled = false;
         Box(gate, "Gate Blocker", new Vector3(55, 1.6f, 81.5f), new Vector3(10, 3.2f, 0.3f), iron).GetComponent<Renderer>().enabled = false;
-        Box(gate, "Padlock", new Vector3(54.8f, 1.2f, 81.3f), new Vector3(0.35f, 0.45f, 0.2f), gold).GetComponent<Collider>().enabled = false;
+        Place("TR_CountingTable", tr, 47f, 77.5f);
         Station("Count the Coins", "Treasury", MiniGameKind.CountCoins, "", new Vector3(47, 0, 77.5f), new Vector3(47, 0, 75.4f));
 
-        // ---------- Forge ----------
+        // ---------- Forge (doors E z=-10, S x=-54) ----------
         var fo = G("Forge Props");
-        Box(fo, "Furnace", new Vector3(-61, 1.5f, -2.5f), new Vector3(4, 3, 3), Mat("Brick", new Color(0.5f, 0.24f, 0.17f)));
-        Box(fo, "Furnace Mouth", new Vector3(-59f, 0.9f, -2.5f), new Vector3(0.1f, 1.2f, 1.6f), flameMat).GetComponent<Collider>().enabled = false;
+        Place("FO_ForgeHearth", fo, -61.6f, -2.5f, -90f);
         var glow = new GameObject("Furnace Glow").AddComponent<Light>(); glow.transform.SetParent(fo);
-        glow.transform.position = new Vector3(-58, 1.2f, -2.5f); glow.type = LightType.Point; glow.range = 8; glow.intensity = 2.4f; glow.color = new Color(1f, 0.45f, 0.15f);
-        glow.lightmapBakeType = LightmapBakeType.Baked; glow.shadows = LightShadows.Hard; // the forge burns day and night
-        Box(fo, "Bellows", new Vector3(-57.5f, 0.5f, 0.5f), new Vector3(1.4f, 0.6f, 2.2f), Mat("Leather", new Color(0.35f, 0.22f, 0.12f)));
-        Box(fo, "Anvil Base", new Vector3(-53, 0.4f, -9), new Vector3(0.8f, 0.8f, 0.8f), darkWood);
-        Box(fo, "Anvil", new Vector3(-53, 1.0f, -9), new Vector3(1.6f, 0.4f, 0.7f), iron);
-        Prim(fo, "Quench Barrel", PrimitiveType.Cylinder, new Vector3(-50, 0.5f, -14), new Vector3(1.2f, 0.5f, 1.2f), wood);
-        Prim(fo, "Coal Pile", PrimitiveType.Sphere, new Vector3(-62, 0.3f, -14), new Vector3(2.5f, 0.8f, 2.5f), Mat("Coal", new Color(0.08f, 0.08f, 0.08f)));
+        glow.transform.position = new Vector3(-59.5f, 1.2f, -2.5f); glow.type = LightType.Point; glow.range = 8; glow.intensity = 2.4f; glow.color = new Color(1f, 0.45f, 0.15f);
+        glow.lightmapBakeType = LightmapBakeType.Baked; glow.shadows = LightShadows.Hard;
         Station("Pump the Bellows", "Forge", MiniGameKind.PumpBellows, "", new Vector3(-57.5f, 0, 0.5f), new Vector3(-55.4f, 0, 0.5f));
+        Place("FO_Anvil", fo, -53f, -9f, 30f); Place("FO_QuenchBarrel", fo, -50.5f, -14f);
+        Place("FO_CoalPile", fo, -62.3f, -14.5f, -90f); Place("FO_ToolRack", fo, -44.35f, -6.5f, 90f);
+        Place("AR_WeaponRack", fo, -63.5f, -10f, -90f);
 
-        // ---------- Armoury ----------
+        // ---------- Armoury (door N x=-50) ----------
         var ar = G("Armoury Props");
-        foreach (var z in new[] { -34f, -40f, -46f })
-        {
-            Box(ar, "Weapon Rack", new Vector3(-63.2f, 1.1f, z), new Vector3(0.5f, 2.2f, 3.6f), darkWood);
-            for (int s = 0; s < 4; s++)
-                Box(ar, "Spear", new Vector3(-62.9f, 1.4f, z - 1.2f + s * 0.8f), new Vector3(0.08f, 2.4f, 0.08f), steel).GetComponent<Collider>().enabled = false;
-        }
-        foreach (var z in new[] { -34f, -38f, -42f })
-        {
-            Prim(ar, "Armour Stand", PrimitiveType.Cylinder, new Vector3(-46, 0.9f, z), new Vector3(0.7f, 0.9f, 0.5f), steel);
-            Prim(ar, "Armour Helm", PrimitiveType.Sphere, new Vector3(-46, 2.0f, z), Vector3.one * 0.55f, steel, collider: false);
-        }
-        Box(ar, "Grindstone Base", new Vector3(-54, 0.4f, -44), new Vector3(1.6f, 0.8f, 0.8f), wood);
-        Prim(ar, "Grindstone Wheel", PrimitiveType.Cylinder, new Vector3(-54, 1.2f, -44), new Vector3(1.3f, 0.12f, 1.3f), Mat("Whetstone", new Color(0.55f, 0.5f, 0.42f)), collider: false)
-            .transform.rotation = Quaternion.Euler(0, 0, 90);
+        foreach (var z in new[] { -34f, -40f, -46f }) Place("AR_WeaponRack", ar, -63.5f, z, -90f);
+        foreach (var z in new[] { -34f, -38f, -42f }) Place("AR_ArmourStand", ar, -45.8f, z, 90f);
+        Place("AR_RoundShields", ar, -44.35f, -46.5f, 90f, 1.0f);
+        Place("AR_Grindstone", ar, -54f, -44f);
         Station("Sharpen the Sword", "Armoury", MiniGameKind.SharpenSword, "", new Vector3(-54, 0, -44), new Vector3(-54, 0, -41.8f));
+        Place("AR_TargetDummy", ar, -49.5f, -48.5f, 200f); Place("AR_TargetDummy", ar, -58.5f, -48.5f, 160f);
 
-        // ---------- Dungeon ----------
+        // ---------- Dungeon (stairs N x=-58) ----------
         var du = G("Dungeon Props");
         for (int c = 0; c < 3; c++)
         {
             float zc = -99 + c * 6;
-            for (float z = zc - 2.8f; z <= zc + 2.8f; z += 0.4f)
-                Prim(du, "Cell Bar", PrimitiveType.Cylinder, new Vector3(-62, 1.6f, z), new Vector3(0.09f, 1.6f, 0.09f), iron, collider: false);
+            foreach (var dz in new[] { -2f, 0f, 2f })
+                foreach (var col in Place("DU_CellBars", du, -62f, zc + dz, 90f).GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
             Box(du, "Cell Bars Blocker", new Vector3(-62, 1.6f, zc), new Vector3(0.3f, 3.2f, 5.8f), iron).GetComponent<Renderer>().enabled = false;
-            Box(du, "Cell Divider", new Vector3(-65, 1.75f, zc + 3), new Vector3(6, 3.5f, 0.4f), Mat("DarkStone", new Color(0.26f, 0.24f, 0.26f)));
-            Box(du, "Straw", new Vector3(-66, 0.05f, zc), new Vector3(2, 0.1f, 2.5f), hay).GetComponent<Collider>().enabled = false;
+            Box(du, "Cell Divider", new Vector3(-65, 1.55f, zc + 3), new Vector3(6, 3.1f, 0.4f), darkStone);
+            Place("DU_StrawBed", du, -66.2f, zc, 90f);
+            if (c != 1) Place("DU_Bones", du, -64.5f, zc + 1.5f, c * 70f);
         }
-        foreach (var z in new[] { -86f, -90f, -94f })
-            for (int link = 0; link < 5; link++)
-                Prim(du, "Chain", PrimitiveType.Cylinder, new Vector3(-48.6f, 2.8f - link * 0.3f, z), new Vector3(0.08f, 0.14f, 0.08f), iron, collider: false);
-        Box(du, "Shackle Block", new Vector3(-54, 0.4f, -99), new Vector3(1.5f, 0.8f, 1.5f), Mat("DarkStone", new Color(0.26f, 0.24f, 0.26f)));
+        foreach (var z in new[] { -86f, -94f }) Place("DU_WallShackles", du, -48.3f, z, 90f);
+        Place("DU_WallShackles", du, -48.3f, -90f, 90f);
         Station("Oil the Chains", "Dungeon", MiniGameKind.OilChains, "", new Vector3(-48.6f, 0, -90), new Vector3(-50.8f, 0, -90));
+        Place("KI_Bucket", du, -54f, -99f);
+        foreach (var (x, z, yaw) in new[] { (-67.6f, -101.6f, 45f), (-48.4f, -101.6f, -45f), (-67.6f, -82.4f, 135f) }) Place("DU_Cobweb", du, x, z, yaw, 2.2f);
 
-        // ---------- Chapel ----------
+        // ---------- Chapel (doors W z=-2, E z=-4) ----------
         var ch = G("Chapel Props");
-        foreach (var x in new[] { 43.5f, 52.5f })
+        foreach (var x in new[] { 42.2f, 44.8f, 51.2f, 53.8f })
             foreach (var z in new[] { -10f, -7.5f, 2.5f, 5f })
-                Box(ch, "Pew", new Vector3(x, 0.35f, z), new Vector3(5, 0.7f, 0.7f), wood);
-        foreach (var pp in new[] { new Vector3(39, 0, -9), new Vector3(39, 0, 6), new Vector3(57.5f, 0, -9), new Vector3(57.5f, 0, -1.5f) })
-            KitInstance("Pillar_Stone", ch, pp, 0f);
-        Box(ch, "Altar", new Vector3(48, 0.6f, 8.6f), new Vector3(4, 1.2f, 1.4f), Mat("Marble", new Color(0.92f, 0.9f, 0.86f)));
-        Prim(ch, "Candle", PrimitiveType.Cylinder, new Vector3(47, 1.45f, 8.6f), new Vector3(0.15f, 0.25f, 0.15f), paper, collider: false);
-        Prim(ch, "Candle", PrimitiveType.Cylinder, new Vector3(49, 1.45f, 8.6f), new Vector3(0.15f, 0.25f, 0.15f), paper, collider: false);
-        Box(ch, "Stained Glass", new Vector3(48, 2.4f, 9.7f), new Vector3(3, 2, 0.1f), Mat("Glass", new Color(0.3f, 0.35f, 0.8f), 0.2f, 0.9f)).GetComponent<Collider>().enabled = false;
+                Place("CH_Pew", ch, x, z, 180f);
+        foreach (var pp in new[] { new Vector2(39, -9), new Vector2(39, 6), new Vector2(57.5f, -9), new Vector2(57.5f, -1.5f) })
+            Place("Arch_Pillar_Stone", ch, pp.x, pp.y);
+        Place("CH_Altar", ch, 48f, 8.6f); Place("CH_Lectern", ch, 45.5f, 6.4f, 160f); Place("CH_Statue", ch, 38.8f, 8.6f, 135f);
         var bf = new GameObject("Bell Frame").transform; bf.SetParent(ch); bf.position = new Vector3(56.5f, 0, 7.5f);
-        var chapelBells = new List<Transform>();
-        Box(bf, "Frame L", new Vector3(54.2f, 1.4f, 7.5f), new Vector3(0.25f, 2.8f, 0.25f), wood);
-        Box(bf, "Frame R", new Vector3(58.8f, 1.4f, 7.5f), new Vector3(0.25f, 2.8f, 0.25f), wood);
-        Box(bf, "Frame Beam", new Vector3(56.5f, 2.8f, 7.5f), new Vector3(4.8f, 0.25f, 0.25f), wood).GetComponent<Collider>().enabled = false;
-        for (int i = 0; i < 4; i++)
-            chapelBells.Add(Prim(bf, "Small Bell", PrimitiveType.Cylinder, new Vector3(55f + i, 2.3f, 7.5f), new Vector3(0.55f, 0.3f, 0.55f), bronze, collider: false).transform);
+        var frame = Place("CH_BellFrame", bf, 56.5f, 7.5f);
+        var bellsPart = frame.transform.Find("CH_BellFrame_Bells");
         var bellsVisual = bf.gameObject.AddComponent<VisualTask>();
-        bellsVisual.kind = VisualTask.Kind.Bells; bellsVisual.parts = chapelBells.ToArray();
+        bellsVisual.kind = VisualTask.Kind.Bells; bellsVisual.parts = new[] { bellsPart, bellsPart, bellsPart, bellsPart };
         var bellAudio = bf.gameObject.AddComponent<AudioSource>();
         bellAudio.playOnAwake = false; bellAudio.spatialBlend = 1f; bellAudio.minDistance = 4f; bellAudio.maxDistance = 35f; bellAudio.rolloffMode = AudioRolloffMode.Linear;
         bellsVisual.audioSource = bellAudio;
-        foreach (var b in chapelBells) dynamicObjects.Add(b.gameObject);
         Station("Ring the Chapel Bells", "Chapel", MiniGameKind.RingBells, "", new Vector3(56.5f, 0, 7.5f), new Vector3(56.5f, 0, 5.2f)).visual = bellsVisual;
 
-        // ---------- Herb Garden ----------
+        // ---------- Herb Garden (grass: trees, hedges, low walls, crates for cover; door W z=2) ----------
         var hg = G("Herb Garden Props");
-        foreach (var p in new[] { new Vector3(77, 0, -8), new Vector3(77, 0, 7), new Vector3(83, 0, -9.5f), new Vector3(93, 0, -8) })
-        {
-            Box(hg, "Garden Bed", p + Vector3.up * 0.2f, new Vector3(3, 0.4f, 5), soil);
-            for (int s = 0; s < 6; s++)
-                Prim(hg, "Herb", PrimitiveType.Sphere, p + new Vector3(((s % 2) - 0.5f) * 1.2f, 0.6f, (s / 2 - 1) * 1.4f), Vector3.one * 0.6f, leaf, collider: false);
-        }
-        Box(hg, "Low Wall", new Vector3(80, 0.4f, -1.5f), new Vector3(6, 0.8f, 0.4f), stone);
-        Box(hg, "Low Wall", new Vector3(93, 0.4f, -3.5f), new Vector3(0.4f, 0.8f, 6), stone);
-        Prim(hg, "Pond Rim", PrimitiveType.Cylinder, new Vector3(88, 0.1f, 3), new Vector3(7.6f, 0.1f, 7.6f), stone, collider: false);
-        Prim(hg, "Pond Water", PrimitiveType.Cylinder, new Vector3(88, 0.13f, 3), new Vector3(6.8f, 0.1f, 6.8f), water, collider: false);
-        var pondBlock = new GameObject("Pond Blocker"); pondBlock.transform.SetParent(hg); pondBlock.transform.position = new Vector3(88, 1, 3);
-        var cap = pondBlock.AddComponent<CapsuleCollider>(); cap.radius = 3.4f; cap.height = 2f;
-        foreach (var p in new[] { new Vector3(90.5f, 0, 9.5f), new Vector3(75, 0, 10.5f) })
-        {
-            Prim(hg, "Fruit Tree Trunk", PrimitiveType.Cylinder, p + Vector3.up, new Vector3(0.45f, 1f, 0.45f), wood);
-            Prim(hg, "Fruit Tree", PrimitiveType.Sphere, p + Vector3.up * 2.6f, new Vector3(2.6f, 2.2f, 2.6f), leaf, collider: false);
-        }
+        Place("HG_HerbBed", hg, 77f, -8f, 90f); Place("HG_HerbBed", hg, 77f, 7f, 90f); Place("HG_HerbBed", hg, 83f, -9.5f); Place("HG_HerbBed", hg, 93f, -8f, 90f);
         Station("Water the Herbs", "Herb Garden", MiniGameKind.WaterHerbs, "", new Vector3(77, 0, -8), new Vector3(79.5f, 0, -8));
-        foreach (var p in new[] { new Vector3(83.5f, 0, 1), new Vector3(92.5f, 0, 1.5f), new Vector3(88, 0, 8.3f) })
-            LampPost(hg, p, 2.2f);
+        Place("HG_Pond", hg, 88f, 3f, 0f, 0f, 1.35f);
+        var pondBlock = new GameObject("Pond Blocker"); pondBlock.transform.SetParent(hg); pondBlock.transform.position = new Vector3(88, 1, 3);
+        var cap = pondBlock.AddComponent<CapsuleCollider>(); cap.radius = 3.3f; cap.height = 2f;
+        Place("CY_LowWall", hg, 80f, -1.5f, 0f, 0f, 1.6f); Place("CY_LowWall", hg, 93f, -3.5f, 90f, 0f, 1.6f);
+        Place("CY_TreeOak", hg, 90.5f, 9.5f); Place("CY_TreeOak", hg, 75f, 10.5f, 60f); Place("CY_TreePine", hg, 94.5f, -12.5f);
+        Place("CY_Hedge", hg, 82f, 11.3f); Place("CY_Hedge", hg, 95.3f, 4f, 90f);
+        Place("CY_Bush", hg, 73.2f, -12.8f); Place("CY_BushRound", hg, 85.5f, 10.8f);
+        Place("HG_Trellis", hg, 84.5f, -13.1f); Place("HG_Beehive", hg, 95f, -0.5f); Place("HG_Scarecrow", hg, 85.5f, -5.5f, 20f);
+        Place("HG_Fence", hg, 73.5f, -3f, 90f); Place("CY_Crates", hg, 95f, 10.5f, 90f); Place("CY_Rocks", hg, 79.5f, 3.5f);
+        foreach (var p in new[] { new Vector2(81, 6), new Vector2(91, -3), new Vector2(75.5f, 1), new Vector2(86, -11) }) Place("CY_GrassTufts", hg, p.x, p.y, p.x * 20f);
+        foreach (var p in new[] { new Vector2(83.5f, 1), new Vector2(92.5f, 1.5f), new Vector2(88, 8.3f) }) Place("CY_LampPost", hg, p.x, p.y, 0f, 0f, 0.85f);
 
-        // ---------- Stables ----------
+        // ---------- Stables (door N x=-27) ----------
         var st = G("Stables Props");
         foreach (var z in new[] { -39f, -43.5f, -48f, -52.5f })
-            Box(st, "Stall Divider", new Vector3(-17, 0.8f, z), new Vector3(6, 1.6f, 0.3f), darkWood);
+            foreach (var x in new[] { -18.5f, -15.5f }) Place("ST_Stall", st, x, z);
         foreach (var z in new[] { -41.25f, -45.75f, -50.25f })
         {
-            Box(st, "Horse", new Vector3(-16.5f, 1.2f, z), new Vector3(2.4f, 1.1f, 0.9f), horse);
-            Box(st, "Horse Neck", new Vector3(-17.9f, 1.9f, z), new Vector3(0.6f, 1.2f, 0.5f), horse).GetComponent<Collider>().enabled = false;
-            Box(st, "Horse Head", new Vector3(-18.4f, 2.4f, z), new Vector3(0.9f, 0.45f, 0.45f), horse).GetComponent<Collider>().enabled = false;
+            AddCritter("LV_Horse", st, -16.2f, z, Critter.Mode.Idle, 90f);
+            Place("ST_HayRack", st, -14.35f, z, 90f);
         }
-        foreach (var p in new[] { new Vector3(-37.5f, 0, -40), new Vector3(-37.5f, 0, -42.5f), new Vector3(-37.4f, 1.4f, -41.2f) })
-            Box(st, "Haystack", p + Vector3.up * 0.6f, new Vector3(2, 1.2f, 2.2f), hay);
-        Box(st, "Water Trough", new Vector3(-29, 0.4f, -50), new Vector3(4, 0.8f, 1.2f), wood);
-        Box(st, "Trough Water", new Vector3(-29, 0.81f, -50), new Vector3(3.6f, 0.02f, 0.9f), water).GetComponent<Collider>().enabled = false;
-        Box(st, "Farrier Anvil Base", new Vector3(-24, 0.35f, -46), new Vector3(0.7f, 0.7f, 0.7f), darkWood);
-        Box(st, "Farrier Anvil", new Vector3(-24, 0.85f, -46), new Vector3(1.3f, 0.3f, 0.6f), iron);
+        Place("CY_Haystack", st, -37.5f, -40f); Place("CY_Haystack", st, -37.6f, -43f, 50f);
+        Place("CY_WaterTrough", st, -29f, -50f); Place("ST_Saddle", st, -21.5f, -38.2f, 90f);
+        Place("ST_FarrierStand", st, -24f, -46f);
         Station("Nail the Horseshoe", "Stables", MiniGameKind.NailHorseshoe, "", new Vector3(-24, 0, -46), new Vector3(-24, 0, -48.2f));
+        Place("CY_HayCart", st, -34f, -53.8f, 0f); Place("KI_Broom", st, -39.5f, -50f); Place("KI_Bucket", st, -30.6f, -48.9f);
 
-        // ---------- Gatehouse ----------
+        // ---------- Gatehouse (door N x=1; gate S) ----------
         var ga = G("Gatehouse Props");
-        // Kit portcullis sits in the wide archway of the south (moat) wall.
         KitInstance("Gate_Portcullis", ga, new Vector3(1f, 0f, KitGateZ), 0f).name = "Portcullis";
-        Box(ga, "Guard Post", new Vector3(7, 1.2f, -36), new Vector3(2.2f, 2.4f, 2.2f), darkWood);
-        Box(ga, "Guard Post Roof", new Vector3(7, 2.6f, -36), new Vector3(2.8f, 0.3f, 2.8f), red).GetComponent<Collider>().enabled = false;
-        foreach (var bp in new[] { new Vector3(-5, 0, -36), new Vector3(-5, 0, -43.5f) })
-        {
-            Prim(ga, "Brazier", PrimitiveType.Cylinder, bp + Vector3.up * 0.5f, new Vector3(0.9f, 0.5f, 0.9f), iron);
-            Fire(ga, bp + Vector3.up * 1.15f, 0.6f, 8f, 2.4f, bp + Vector3.up * 1.6f);
-        }
-        var crank = Prim(ga, "Portcullis Crank", PrimitiveType.Cylinder, new Vector3(5.6f, 1.2f, -45.1f), new Vector3(1.2f, 0.08f, 1.2f), darkWood, collider: false);
-        crank.transform.rotation = Quaternion.Euler(90, 0, 0);
-        Box(ga, "Crank Post", new Vector3(5.6f, 0.6f, -45.4f), new Vector3(0.3f, 1.2f, 0.3f), iron);
+        Place("GA_GuardStool", ga, 7f, -36f); Place("GA_SpearStand", ga, 9.2f, -38.5f, 90f);
+        foreach (var bp in new[] { new Vector2(-5, -36), new Vector2(-5, -43.5f) }) Place("GA_Brazier", ga, bp.x, bp.y, 0f, 0f, 1.3f);
+        Place("GA_PortcullisWinch", ga, 5.6f, -45.1f);
         Station("Raise the Portcullis", "Gatehouse", MiniGameKind.RaisePortcullis, "", new Vector3(5.6f, 0, -45.1f), new Vector3(5.6f, 0, -43.1f));
+        Place("CY_Crates", ga, -6.6f, -45f, 90f); Place("CY_Barrels", ga, 8.8f, -33.5f);
 
-        // ---------- Watchtower ----------
+        // ---------- Watchtower (wall-walk N x=-17) ----------
         var wt = G("Watchtower Props");
-        Prim(wt, "Stair Column", PrimitiveType.Cylinder, new Vector3(-13, 1.7f, -77), new Vector3(1.2f, 1.7f, 1.2f), stone);
-        for (int s = 0; s < 22; s++)
-        {
-            float a = s * 30f;
-            var step = Box(wt, "Spiral Step", new Vector3(-13, 0.1f + s * 0.15f, -77), new Vector3(2.6f, 0.15f, 0.7f), stone);
-            step.transform.rotation = Quaternion.Euler(0, a, 0);
-            step.transform.position += step.transform.right * 1.3f;
-            step.GetComponent<Collider>().enabled = false;
-        }
-        Box(wt, "Lookout Platform", new Vector3(-13, 3.45f, -77), new Vector3(3f, 0.15f, 3f), darkWood).GetComponent<Collider>().enabled = false;
-        Prim(wt, "Banner Pole", PrimitiveType.Cylinder, new Vector3(-21.5f, 3.5f, -70.5f), new Vector3(0.2f, 3.5f, 0.2f), wood);
+        Place("Arch_Stairs_Spiral", wt, -13f, -77f);
         var rig = new GameObject("Banner Rig").transform; rig.SetParent(wt); rig.position = new Vector3(-21.5f, 0, -70.5f);
-        var bannerCloth = Box(rig, "Banner Cloth", new Vector3(-20.7f, 1.2f, -70.5f), new Vector3(1.6f, 1.1f, 0.05f), red);
-        bannerCloth.GetComponent<Collider>().enabled = false;
+        var pole = Place("WT_Flagpole", rig, -21.5f, -70.5f);
         var bannerVisual = rig.gameObject.AddComponent<VisualTask>();
-        bannerVisual.kind = VisualTask.Kind.Banner; bannerVisual.parts = new[] { bannerCloth.transform }; bannerVisual.bannerBottom = 1.2f; bannerVisual.bannerTop = 6.2f;
-        dynamicObjects.Add(bannerCloth);
-        Prim(wt, "Signal Brazier", PrimitiveType.Cylinder, new Vector3(-19, 0.6f, -77.5f), new Vector3(1.2f, 0.6f, 1.2f), iron);
-        Fire(wt, new Vector3(-19, 1.35f, -77.5f), 0.7f, 9f, 2.6f, new Vector3(-19, 1.9f, -77.5f));
+        bannerVisual.kind = VisualTask.Kind.Banner; bannerVisual.parts = new[] { pole.transform.Find("WT_Flagpole_Banner") }; bannerVisual.bannerBottom = 1.0f; bannerVisual.bannerTop = 3.9f;
+        Place("GA_Brazier", wt, -19f, -77.5f, 0f, 0f, 1.4f);
         Station("Raise the Banner", "Watchtower", MiniGameKind.RaiseBanner, "", new Vector3(-21.5f, 0, -70.5f), new Vector3(-19.6f, 0, -71.6f)).visual = bannerVisual;
+        Place("WT_Spyglass", wt, -11.2f, -70.2f, 200f); Place("CY_Crates", wt, -22.6f, -78.8f);
+        AddCritter("LV_Bird", wt, -13f, -77f, Critter.Mode.Perch, 30f, 4.3f);
+
+        // ---------- living details on the walls and the moat ----------
+        var life = G("Living Details");
+        foreach (var (x, z, yaw) in new[] { (-21.7f, 18f, 90f), (21.7f, -10f, -90f), (8f, 63.7f, 180f), (-36.2f, 38f, 90f), (61.7f, -11f, -90f) })
+            AddCritter("LV_Bird", life, x, z, Critter.Mode.Perch, yaw, 3.15f);
+        foreach (var (x, z, r) in new[] { (-4f, -53f, 2.2f), (6f, -56f, 3f), (-45f, -66f, 2.5f), (30f, -30f, 3f) })
+            AddCritter("LV_Duck", life, x, z, Critter.Mode.Paddle, 0f, WaterY - 0.05f, r, 0.6f);
     }
 
     static void Cart(Transform p, Vector3 pos, float yaw, Material wood, Material dark, Material load)
@@ -1222,7 +1225,7 @@ public static class BuildCastle
 
         // c) Herb Garden pond <-> Courtyard well.
         var pond = WaterEnd(root, "Herb Garden Pond", new Vector3(88, 0.15f, 3), new Vector3(88, 0, -1.4f), false);
-        var well = WaterEnd(root, "Courtyard Well", new Vector3(0, 0.7f, 0), new Vector3(0, 0, -2.6f), true);
+        var well = WaterEnd(root, "Courtyard Well", new Vector3(0, 0.9f, 0), new Vector3(0, 0, -2.6f), true);
         Link(pond, well, PassageKind.Water, "The water is too dark and deep.", 15f);
     }
 
@@ -1232,15 +1235,10 @@ public static class BuildCastle
         go.transform.SetPositionAndRotation(pos + Vector3.up * 0.01f, Quaternion.Euler(0, yaw, 0));
         var hinge = new GameObject("Hinge").transform; hinge.SetParent(go.transform, false);
         hinge.localPosition = new Vector3(-1.3f, 0, 0);
-        var shelf = Box(hinge, "Shelf", Vector3.zero, new Vector3(2.6f, 3f, 0.6f), wood);
-        shelf.transform.localPosition = new Vector3(1.3f, 1.5f, 0); shelf.transform.localRotation = Quaternion.identity;
-        Object.DestroyImmediate(shelf.GetComponent<Collider>());
-        for (int row = 0; row < 3; row++)
-        {
-            var b = Box(hinge, "Books", Vector3.zero, new Vector3(2.3f, 0.6f, 0.66f), books);
-            b.transform.localPosition = new Vector3(1.3f, 0.6f + row * 0.9f, 0); b.transform.localRotation = Quaternion.identity;
-            Object.DestroyImmediate(b.GetComponent<Collider>());
-        }
+        var shelf = (GameObject)PrefabUtility.InstantiatePrefab(PropPrefab("LI_Bookshelf"), hinge);     // art-pass bookshelf, facing the room
+        shelf.transform.localPosition = new Vector3(1.3f, 0, 0); shelf.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        shelf.transform.localScale = new Vector3(1.625f, 1.2f, 1.2f);
+        foreach (var c in shelf.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         var sp = go.AddComponent<SecretPassage>();
         sp.animated = hinge;
         sp.exitPoint = Exit(go.transform, exit);

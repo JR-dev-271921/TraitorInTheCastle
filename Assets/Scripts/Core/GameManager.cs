@@ -92,7 +92,7 @@ public class GameManager : MonoBehaviour
         choresPerPlayer = MatchSettings.ChoresPerKnight;
         killCooldown = MatchSettings.KillCooldown;
         meetingVoteTime = MatchSettings.VoteTime;
-        Application.targetFrameRate = 60;
+        QualityTier.Apply();                       // frame-rate cap + quality level per tier
         QualitySettings.vSyncCount = 0;
         AddExtraKnights(MatchSettings.KnightsFor(MatchSettings.Traitors));
         characters = FindObjectsByType<Character>(FindObjectsSortMode.None)
