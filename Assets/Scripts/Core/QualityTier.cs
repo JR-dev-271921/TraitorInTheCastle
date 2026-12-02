@@ -6,7 +6,7 @@ public enum GraphicsTier { Low, Medium, High }
 /// Quality tiers for phones (Project Settings → Quality has matching levels "Low", "Medium", "High", built by
 /// AgentScripts/QualitySetup.cs, each with its own URP asset):
 ///  - Low  (2-3 GB RAM): no realtime shadows, render scale 0.7, half-res textures, short LOD distances, half the
-///    animals, fewer particles, 30 fps
+///    animals, fewer particles, no prop outlines (the ToonProp outline pass doubles draw calls), 30 fps
 ///  - Medium: hard shadows (25 m), render scale 0.8, 60 fps
 ///  - High: soft shadows, full render scale, longer LOD distances, 60 fps
 /// Auto-picked on first launch from the device RAM; changeable in Settings (saved in PlayerPrefs).
@@ -36,6 +36,14 @@ public static class QualityTier
         Current = AutoPicked ? AutoPick() : (GraphicsTier)Mathf.Clamp(PlayerPrefs.GetInt(Key), 0, 2);
         if (AutoPicked) { PlayerPrefs.SetInt(Key, (int)Current); PlayerPrefs.Save(); }
         Apply();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, _) => ApplyOutlines();
+#if UNITY_EDITOR
+        // material assets are shared with the editor: put the outline pass back when play mode ends
+        UnityEditor.EditorApplication.playModeStateChanged += s =>
+        {
+            if (s == UnityEditor.PlayModeStateChange.ExitingPlayMode) SetOutlines(true);
+        };
+#endif
     }
 
     public static void Set(GraphicsTier t)
@@ -54,6 +62,22 @@ public static class QualityTier
             if (names[i] == want) { QualitySettings.SetQualityLevel(i, true); break; }
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = TargetFps;
+        ApplyOutlines();
+    }
+
+    const string ToonShader = "TITC/ToonProp", OutlinePass = "SRPDefaultUnlit";
+    static readonly System.Collections.Generic.HashSet<Material> toonMats = new();
+
+    /// <summary>Low tier skips the inverted-hull outline pass on every ToonProp material in the loaded scenes.</summary>
+    static void ApplyOutlines() => SetOutlines(Current != GraphicsTier.Low);
+
+    static void SetOutlines(bool on)
+    {
+        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            foreach (var m in r.sharedMaterials)
+                if (m && m.shader && m.shader.name == ToonShader) toonMats.Add(m);
+        toonMats.RemoveWhere(m => !m);
+        foreach (var m in toonMats) m.SetShaderPassEnabled(OutlinePass, on);
     }
 
     /// <summary>Thin out particle systems on lower tiers (call after a scene's effects exist).</summary>

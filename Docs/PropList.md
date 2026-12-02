@@ -151,3 +151,19 @@ Reused rather than rebuilt: KI_Bucket, CY_Crates, CY_WaterTrough, CY_Haystack, A
 | Secret passages | LI_BookshelfSecret, DU_CrackedWall, HG_Pond, CY_Well, Arch_Door_Wood (hidden door) | in-game (bookshelves = LI_Bookshelf on a hinge, hidden doors = Arch wall panel, HG_Pond, CY_Well) |
 | Living details | LV_Chicken (Head), LV_Horse (Head, Tail), LV_Duck (Head), LV_Cat (Tail), LV_Dog (Head, Tail), LV_Bird (WingL/R): moving parts pivoted on the joints | in-game |
 | Victory Ceremony | VC_Croc (Jaw), VC_Bear (Head, PawL/R), VC_Dragon (Head, Jaw, WingL/R), VC_Stocks, VC_Catapult (Arm), VC_IronMaiden (Door), VC_Rack (Roller, Wheel), VC_DunkingChair (Beam, Chair) | prefab ready (ceremony acts still use their runtime primitive props, not swapped yet) |
+
+## Performance (measured 2026-12-03, Editor Play Mode, game camera, 8 rooms per tier)
+Draw calls = Unity Stats "Batches". "Before" = the pre-art-pass castle (commit 64d36b2) measured with the same tiers.
+
+| Tier | Castle | Tris avg / max | Draw calls avg / max | Frame cap |
+|---|---|---|---|---|
+| Low | before | 37k / 53k | 44 / 64 | 30 fps |
+| Low | **after** | **17-20k / 36k** | **40-43 / 57** | 30 fps |
+| Medium | before | 38k / 52k | 45 / 64 | 60 fps |
+| Medium | **after** | **29k / 38k** | **68-73 / 99** | 60 fps |
+| High | before | 66k / 95k | 71 / 103 | 60 fps |
+| High | **after** | **30-33k / 41k** | **81-84 / 112** | 60 fps |
+
+Low meets the target (< 80k tris, < 80 draw calls) in every room. The ToonProp outline pass doubles draw calls,
+so Low skips it (QualityTier.SetOutlines); Medium and High keep outlines (worst room ~100-110 draw calls).
+Editor frame times stayed at the cap on every tier (33 ms Low / 16.6 ms Medium and High); confirm on a real phone.
