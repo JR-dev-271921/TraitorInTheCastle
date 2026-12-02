@@ -27,6 +27,15 @@ public static class PropSetup
         return Batch("Batch1_Architecture", mat, flat);
     }
 
+    // Batches 2-6 share ONE 2048 prop atlas (one material: every room prop batches together)
+    public static string Run(string batch)
+    {
+        AssetDatabase.Refresh();
+        var mat = AtlasMaterial("M_Props", "Atlas_Props", 2048, 2.5f);
+        var flat = AtlasMaterial("M_Props_Flat", "Atlas_Props", 2048, 0f);
+        return Batch(batch, mat, flat);
+    }
+
     // ------------------------------------------------------------------ material + textures
     static Material AtlasMaterial(string name, string tex, int maxSize, float outline)
     {
@@ -93,7 +102,7 @@ public static class PropSetup
             int tris = 0;
             foreach (var r in inst.GetComponentsInChildren<MeshRenderer>(true))
             {
-                r.sharedMaterial = name.Contains("Floor_") || name.Contains("Carpet") ? flat : mat;
+                r.sharedMaterial = name.Contains("Floor_") || name.Contains("Carpet") || name.Contains("Rug") ? flat : mat;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 r.receiveShadows = true;
                 var mf = r.GetComponent<MeshFilter>();
@@ -168,6 +177,10 @@ public static class PropSetup
             case "Arch_Stairs_Spiral": Cap(Vector3.zero, 1.2f, 4f); return;
             case "Arch_Pillar_Stone": Cap(Vector3.zero, 0.5f, 3.9f); return;
             case "Arch_Carpet_Runner": case "Arch_Torch_Sconce": return;                 // flat / wall-mounted
+            case "CY_TreeOak": Cap(Vector3.zero, 0.35f, 3f); return;                        // trunk only: walk under the canopy
+            case "CY_TreePine": Cap(Vector3.zero, 0.3f, 2f); return;
+            case "CY_GrassTufts": case "CY_FlowerPots": case "CY_LampPost": return;
+            case "CY_WashingLine": Box(new Vector3(-1.5f, 0, -0.06f), new Vector3(-1.4f, 2, 0.06f)); Box(new Vector3(1.4f, 0, -0.06f), new Vector3(1.5f, 2, 0.06f)); return;
             case "Arch_Door_Wood":
                 Box(new Vector3(-0.75f, 0, -0.15f), new Vector3(-0.6f, 2.35f, 0.15f)); Box(new Vector3(0.6f, 0, -0.15f), new Vector3(0.75f, 2.35f, 0.15f));
                 var leaf = go.transform.Find("Arch_Door_Wood_Leaf");

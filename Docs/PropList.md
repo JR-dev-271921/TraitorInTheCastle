@@ -53,30 +53,30 @@ Chapel (CH), Herb Garden (HG), Stables (ST), Gatehouse (GA), Watchtower (WT), co
 | 25 | Roof Tiles | 3 × 2 × 2.2 | KI, ST, GA, towers | < 300 | modeled (prefab ready) |
 | 26 | Chimney + Smoke | 1 × 1 × 3 | KI, FO | < 300 | modeled (prefab ready) |
 
-## Batch 2: Courtyard + nature (Sheet 2, plus nature props not on the sheet). Prop atlas `Atlas_Courtyard`
+## Batch 2: Courtyard + nature (Sheet 2, plus nature props not on the sheet). Shared atlas `Atlas_Props` (2048, Batches 2-6)
 | # | Prop | Size W×D×H | Rooms | Budget | Status |
 |---|---|---|---|---|---|
-| 01 | Stone Well (hero, secret passage) | 2.4 × 2.4 × 3.2 | CY | < 3,000 | todo |
-| 02 | Hay Cart | 2.8 × 1.2 × 1.6 | CY, ST | < 1,500 | todo |
-| 03 | Market Stall (fruit) | 2.6 × 1.4 × 2.6 | CY | < 1,500 | todo |
-| 04 | Fruit Crates | 1.6 × 1 × 0.8 | CY, KI | < 600 | todo |
-| 05 | Flower Pots | 1.4 × 0.6 × 1 | CY, HG | < 600 | todo |
-| 06 | Flower Bed + Stone Border | 2 × 1 × 0.8 | CY, HG | < 600 | todo |
-| 07 | Knight Statue | 1.2 × 1.2 × 3 | CY | < 1,500 | todo |
-| 08 | Lamp Post + Lantern (Fire setup) | 0.8 × 0.6 × 3 | CY, CO | < 600 | todo |
-| 09 | Wooden Bench | 1.8 × 0.6 × 0.9 | CY | < 600 | todo |
-| 10 | Hitching Post | 2 × 0.3 × 1.1 | CY, ST | < 600 | todo |
-| 11 | Water Trough | 1.8 × 0.7 × 0.7 | CY, ST | < 600 | todo |
-| 12 | Washing Line + Laundry | 3 × 0.3 × 2 | CY | < 600 | todo |
-| 13 | Notice Board + Posters | 1.6 × 0.4 × 2.3 | CY | < 600 | todo |
-| 14 | Chicken Coop | 1.8 × 1.4 × 1.6 | CY | < 1,500 | todo |
-| 15 | Crates (stack) *(no sheet)* | 1 × 1 × 1 | CY, KI, ST | < 300 | todo |
-| 16 | Barrels *(Sheet 4 #07, shared)* | 1.4 × 0.8 × 1 | CY, KI | < 600 | todo |
-| 17 | Haystack *(no sheet)* | 1.5 × 1.5 × 1.2 | CY, ST | < 300 | todo |
-| 18 | Low Stone Wall *(no sheet)* | 3 × 0.5 × 0.8 | CY, HG | < 300 | todo |
-| 19 | Trees (oak, pine), 2 variants *(no sheet)* | 3 × 3 × 5 | CY, HG | < 1,500 | todo |
-| 20 | Hedges, Bushes (3 variants) *(no sheet)* | 2 × 1 × 1.2 | CY, HG | < 300 | todo |
-| 21 | Rocks (3 variants), Grass Tufts (3) *(no sheet)* | 0.3-1.2 | CY, HG | < 150 | todo |
+| 01 | Stone Well (hero, secret passage) | 2.4 × 2.4 × 3.2 | CY | < 3,000 | modeled (prefab ready) |
+| 02 | Hay Cart | 2.8 × 1.2 × 1.6 | CY, ST | < 1,500 | modeled (prefab ready) |
+| 03 | Market Stall (fruit) | 2.6 × 1.4 × 2.6 | CY | < 1,500 | modeled (prefab ready) |
+| 04 | Fruit Crates | 1.6 × 1 × 0.8 | CY, KI | < 600 | modeled (prefab ready) |
+| 05 | Flower Pots | 1.4 × 0.6 × 1 | CY, HG | < 600 | modeled (prefab ready) |
+| 06 | Flower Bed + Stone Border | 2 × 1 × 0.8 | CY, HG | < 600 | modeled (prefab ready) |
+| 07 | Knight Statue | 1.2 × 1.2 × 3 | CY | < 1,500 | modeled (prefab ready) |
+| 08 | Lamp Post + Lantern (Fire setup) | 0.8 × 0.6 × 3 | CY, CO | < 600 | modeled (prefab ready) |
+| 09 | Wooden Bench | 1.8 × 0.6 × 0.9 | CY | < 600 | modeled (prefab ready) |
+| 10 | Hitching Post | 2 × 0.3 × 1.1 | CY, ST | < 600 | modeled (prefab ready) |
+| 11 | Water Trough | 1.8 × 0.7 × 0.7 | CY, ST | < 600 | modeled (prefab ready) |
+| 12 | Washing Line + Laundry | 3 × 0.3 × 2 | CY | < 600 | modeled (prefab ready) |
+| 13 | Notice Board + Posters | 1.6 × 0.4 × 2.3 | CY | < 600 | modeled (prefab ready) |
+| 14 | Chicken Coop | 1.8 × 1.4 × 1.6 | CY | < 1,500 | modeled (prefab ready) |
+| 15 | Crates (stack) *(no sheet)* | 1 × 1 × 1 | CY, KI, ST | < 300 | modeled (prefab ready) |
+| 16 | Barrels *(Sheet 4 #07, shared)* | 1.4 × 0.8 × 1 | CY, KI | < 600 | modeled (prefab ready) |
+| 17 | Haystack *(no sheet)* | 1.5 × 1.5 × 1.2 | CY, ST | < 300 | modeled (prefab ready) |
+| 18 | Low Stone Wall *(no sheet)* | 3 × 0.5 × 0.8 | CY, HG | < 300 | modeled (prefab ready) |
+| 19 | Trees (oak, pine), 2 variants *(no sheet)* | 3 × 3 × 5 | CY, HG | < 1,500 | modeled (prefab ready) |
+| 20 | Hedges, Bushes (3 variants) *(no sheet)* | 2 × 1 × 1.2 | CY, HG | < 300 | modeled (prefab ready) |
+| 21 | Rocks (3 variants), Grass Tufts (3) *(no sheet)* | 0.3-1.2 | CY, HG | < 150 | modeled (prefab ready) |
 
 ## Batch 3: Great Hall (Sheet 3) + Kitchen (Sheet 4). Atlases `Atlas_GreatHall`, `Atlas_Kitchen`
 | # | Prop | Size W×D×H | Room | Budget | Status |
