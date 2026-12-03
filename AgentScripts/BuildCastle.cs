@@ -121,14 +121,14 @@ public static class BuildCastle
         Crenellations(castle, wallWalk);
         BuildProps(castle);
         BuildSecretPassages(castle);
+        DressRooms(castle);
+        BuildGrass(castle);
         BuildLightProbes(castle);
         BuildDayFill(castle);
         ApplyStaticFlags(castle);
 
-        // Moat: water all around the castle foundations.
-        var water = Prim(null, "Moat", PrimitiveType.Cube, new Vector3(10, WaterY - 0.05f, -8), new Vector3(700, 0.1f, 700),
-            Mat("MoatWater", new Color(0.06f, 0.16f, 0.24f), 0.1f, 0.92f), collider: false);
-        GameObjectUtility.SetStaticEditorFlags(water, StaticEditorFlags.BatchingStatic); // lit by the ambient probe, no lightmap
+        // Moat, pond and well: stylized ToonWater (see BuildWater).
+        BuildWater(castle);
 
         // ---- NavMesh ----
         var surface = castle.gameObject.AddComponent<NavMeshSurface>();
@@ -344,7 +344,7 @@ public static class BuildCastle
     static readonly List<Vector3> lastTorches = new List<Vector3>();
     static int combinedCount;
 
-    static bool KitFloor(Region r) => r.name != "Herb Garden";   // the garden keeps its grass
+    static bool KitFloor(Region r) => true;   // every floor is built by BuildKit (outdoor ones as painted ground, see GroundFor)
     static bool IsDark(Region r) => r.wall && r.wall.name == "DarkStone";
 
     // Art pass: old castle-kit piece names -> concept-sheet architecture (Assets/Prefabs/Props/Batch1_Architecture).
@@ -377,6 +377,63 @@ public static class BuildCastle
         go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw + map.Item3, 0));
         go.transform.localScale = Vector3.Scale(scale ?? Vector3.one, map.Item2);
         return go;
+    }
+
+    /// <summary>Outdoor floors use a tileable painted ground texture (Assets/Textures/Ground, made by
+    /// Art/Props/ground_textures.py) mapped in world space; <c>tile</c> = metres per texture repeat.</summary>
+    static (string tex, float tile) GroundFor(string region) =>
+        region == "Courtyard" || region == "Gatehouse" || region == "Gate Passage" ? ("Ground_Cobble", 3f)
+        : region == "Herb Garden" ? ("Ground_Grass", 4f)
+        : region == "Stables" ? ("Ground_Dirt", 2.5f)
+        : region == "Library" ? ("Ground_Planks", 4f)
+        : region == "Kitchen" ? ("Ground_Terracotta", 3f)
+        : ("Ground_Flagstone", 4f);                      // halls, chapel, rooms, corridors
+
+    static Material GroundMaterial(string tex, bool dark = false)
+    {
+        string mp = $"Assets/Materials/Props/M_{tex}{(dark ? "_Dark" : "")}.mat", tp = $"Assets/Textures/Ground/{tex}.png";
+        var ti = (TextureImporter)AssetImporter.GetAtPath(tp);
+        if (ti.wrapMode != TextureWrapMode.Repeat || ti.maxTextureSize != 1024 || !ti.mipmapEnabled || ti.isReadable)
+        {
+            ti.wrapMode = TextureWrapMode.Repeat; ti.maxTextureSize = 1024; ti.mipmapEnabled = true; ti.isReadable = false;
+            ti.anisoLevel = 4; ti.sRGBTexture = true; ti.alphaSource = TextureImporterAlphaSource.None;
+            foreach (var plat in new[] { "Android", "iPhone" })
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = plat, overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_6x6 });
+            ti.SaveAndReimport();
+        }
+        var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+        if (!m) { m = new Material(Shader.Find("TITC/ToonProp")); AssetDatabase.CreateAsset(m, mp); }
+        m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(tp));
+        m.SetColor("_BaseColor", dark ? new Color(0.55f, 0.52f, 0.62f) : Color.white);
+        m.SetFloat("_OutlineWidth", 0f);
+        m.SetShaderPassEnabled("SRPDefaultUnlit", false);       // floors never draw the outline hull
+        m.enableInstancing = true;
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    /// <summary>A flat 2 m grid over one floor rectangle (top at y = 0), UVs = world XZ / tile.</summary>
+    static void GroundPatch(Transform parent, Rect r, float tile)
+    {
+        int nx = Mathf.Max(1, Mathf.CeilToInt(r.width / 2f)), nz = Mathf.Max(1, Mathf.CeilToInt(r.height / 2f));
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+        for (int j = 0; j <= nz; j++)
+            for (int i = 0; i <= nx; i++)
+            {
+                var p = new Vector3(Mathf.Lerp(r.xMin, r.xMax, i / (float)nx), 0f, Mathf.Lerp(r.yMin, r.yMax, j / (float)nz));
+                v.Add(p); uv.Add(new Vector2(p.x, p.z) / tile);
+            }
+        for (int j = 0; j < nz; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                int a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+                tri.AddRange(new[] { a, c, b, b, c, d });
+            }
+        var mesh = new Mesh { name = "ground" };
+        mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0);
+        mesh.RecalculateNormals(); mesh.RecalculateTangents();
+        var go = new GameObject("ground"); go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
     }
 
     static string FloorFor(string region, bool wood) =>
@@ -472,6 +529,14 @@ public static class BuildCastle
         {
             var reg = regions[grp.Key];
             var tmp = new GameObject("tmp").transform;
+            var ground = GroundFor(reg.name);
+            if (ground.tex != null)
+            {
+                // outdoor ground: one seamless painted texture in world space, no tile seams
+                foreach (var (_, r) in grp) GroundPatch(tmp, r, ground.tile);
+                Combine(tmp, "Ground " + reg.name, GroundMaterial(ground.tex, IsDark(reg)), floorRoot, 0, "_LOD0");
+                continue;
+            }
             foreach (var (_, r) in grp)
                 for (float x = r.xMin; x < r.xMax - 0.01f; x += 2f)
                     for (float z = r.yMin; z < r.yMax - 0.01f; z += 2f)
@@ -868,7 +933,7 @@ public static class BuildCastle
             for (var t = go.transform; t != null; t = t.parent)
                 if (dynamicObjects.Contains(t.gameObject) || t.GetComponent<SecretPassage>()) { dynamic = true; break; }
             if (dynamic || r is ParticleSystemRenderer) { GameObjectUtility.SetStaticEditorFlags(go, 0); continue; }
-            bool fx = r.sharedMaterial && r.sharedMaterial.shader.name == "TITC/FXUnlit";
+            bool fx = r.sharedMaterial && (r.sharedMaterial.shader.name is "TITC/FXUnlit" or "TITC/ToonFoliage" or "TITC/ToonGrass" or "TITC/ToonWater");   // FX, foliage, grass, water: probe-lit, batched only
             GameObjectUtility.SetStaticEditorFlags(go, fx ? StaticEditorFlags.BatchingStatic
                 : StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic);
         }
@@ -924,8 +989,24 @@ public static class BuildCastle
     }
 
     /// <summary>Place a prop prefab (front faces -Z at yaw 0). Flames and moving parts stay dynamic (not static-batched).</summary>
+    /// <summary>Lush-stylized pass: the Batch 2 nature props are replaced by the Batch 7 foliage (ToonFoliage, wind).</summary>
+    static readonly Dictionary<string, string[]> FoliageSwap = new Dictionary<string, string[]>
+    {
+        ["CY_TreeOak"] = new[] { "LT_TreeOak", "LT_TreeOak", "LT_TreeRound" },
+        ["CY_TreePine"] = new[] { "LT_TreePine" },
+        ["CY_Bush"] = new[] { "LT_Bush" },
+        ["CY_BushRound"] = new[] { "LT_BushFlower", "LT_Bush" },
+        ["CY_Hedge"] = new[] { "LT_Hedge" },
+    };
+    static int foliagePick;
+
     static GameObject Place(string name, Transform parent, float x, float z, float yaw = 0f, float y = 0f, float scale = 1f)
     {
+        if (FoliageSwap.TryGetValue(name, out var alts))
+        {
+            name = alts[foliagePick++ % alts.Length];
+            if (name.StartsWith("LT_Tree")) scale *= 0.9f + 0.25f * Mathf.Repeat(x * 0.37f + z * 0.61f, 1f);   // size variety
+        }
         var pf = PropPrefab(name);
         if (!pf) { Debug.LogWarning($"[Build] missing prop {name}"); return null; }
         var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, parent);
@@ -1204,6 +1285,601 @@ public static class BuildCastle
         return st;
     }
 
+    // ---------------- Dressing pass (art pass 2: "more detail") ----------------
+    // Runs after the hand-placed props and the secret passages. Walks every wall run of every room and corridor and
+    // fills free frontage with props from the room's palette (facing into the room), puts bigger pieces in corners,
+    // hangs wall decor, adds a few islands in big rooms and scatters small ground detail outdoors. Keeps clear:
+    // doorways (run ends), chore stations + stand points, secret-passage exits, torches, existing props and the
+    // walking lanes between doorways and the room centre. Deterministic (fixed seed).
+
+    class Palette
+    {
+        public string[] wall = new string[0], corner = new string[0], decor = new string[0], island = new string[0], scatter = new string[0];
+        public float density = 0.75f, maxDepth = 1.6f, decorEvery = 0f;
+        public string rug; public int rugs;
+    }
+
+    static readonly Dictionary<string, Palette> Palettes = new Dictionary<string, Palette>
+    {
+        ["Courtyard"] = new Palette {
+            wall = new[] { "CY_Crates", "CY_Barrels", "CY_FlowerPots", "CY_Bush", "CY_BushRound", "CY_Hedge", "CY_Bench", "CY_FruitCrates", "CY_Haystack", "CY_FlowerBed" },
+            corner = new[] { "CY_TreeOak", "CY_TreePine", "CY_Haystack", "CY_Barrels" },
+            island = new[] { "CY_TreeOak", "CY_BushRound", "CY_TreePine" },
+            scatter = new[] { "CY_GrassTufts", "CY_GrassTufts", "CY_Rocks" }, density = 0.8f },
+        ["Herb Garden"] = new Palette {
+            wall = new[] { "HG_Fence", "HG_Beehive", "HG_Trellis", "CY_Bush", "CY_BushRound", "CY_Hedge", "CY_FlowerBed", "CY_FlowerPots", "HG_HerbBed" },
+            corner = new[] { "CY_TreeOak", "CY_TreePine", "CY_BushRound" },
+            island = new[] { "HG_Scarecrow", "CY_TreeOak", "CY_FlowerBed" },
+            scatter = new[] { "CY_GrassTufts", "CY_GrassTufts", "CY_Rocks" }, density = 0.85f },
+        ["Gatehouse"] = new Palette {
+            wall = new[] { "GA_SpearStand", "GA_GuardStool", "CY_Crates", "CY_Barrels", "GA_Brazier" },
+            corner = new[] { "CY_Barrels", "CY_Crates" }, island = new[] { "CY_Crates", "GA_Brazier" }, decor = new[] { "GH_WallShields", "GH_Banners" }, decorEvery = 5f, density = 0.7f },
+        ["Great Hall"] = new Palette {
+            wall = new[] { "GH_SuitOfArmor", "GH_Candelabra", "GH_Bench", "KI_WineCasks", "CY_FlowerPots" },
+            corner = new[] { "GH_SuitOfArmor", "CY_FlowerPots" }, decor = new[] { "GH_Banners", "GH_WallShields", "GH_Tapestry" }, decorEvery = 4.5f, density = 0.6f },
+        ["Kitchen"] = new Palette {
+            wall = new[] { "KI_FlourSacks", "KI_WineCasks", "CY_Barrels", "CY_Crates", "KI_VegBasket", "KI_Bucket", "KI_CrockShelves", "KI_ChoppingBlock", "CY_FruitCrates", "KI_Broom" },
+            corner = new[] { "CY_Barrels", "KI_FlourSacks", "KI_WineCasks" }, decor = new[] { "KI_SausageHerbs", "KI_PotRack" }, decorEvery = 5f,
+            island = new[] { "KI_PieTable", "KI_ChoppingBlock", "CY_FruitCrates" }, scatter = new[] { "KI_Bucket", "KI_VegBasket" }, density = 0.9f },
+        ["Library"] = new Palette {
+            wall = new[] { "LI_Bookshelf", "LI_Bookshelf", "LI_Bookshelf", "LI_BookPiles", "LI_CandleStand", "LI_Globe" },
+            corner = new[] { "LI_BookPiles", "LI_Globe" }, island = new[] { "LI_ReadingDesk", "LI_Globe", "LI_CandleStand" }, scatter = new[] { "LI_BookPiles" }, rug = "Arch_Carpet_Runner", rugs = 2, density = 0.95f },
+        ["Treasury"] = new Palette {
+            wall = new[] { "TR_ChestClosed", "TR_GemSacks", "TR_CoinPiles", "TR_ChestOpen", "GH_SuitOfArmor" },
+            corner = new[] { "TR_CoinPiles", "TR_GemSacks" }, island = new[] { "TR_ChestClosed", "TR_CoinPiles" }, scatter = new[] { "TR_CoinPiles" }, decor = new[] { "GH_WallShields" }, decorEvery = 5f, rug = "Arch_Carpet_Runner", rugs = 1, density = 0.9f },
+        ["Forge"] = new Palette {
+            wall = new[] { "FO_CoalPile", "FO_QuenchBarrel", "FO_ToolRack", "CY_Barrels", "CY_Crates", "KI_Bucket" },
+            corner = new[] { "FO_CoalPile", "CY_Barrels" }, island = new[] { "FO_Anvil", "FO_QuenchBarrel" }, density = 0.85f },
+        ["Armoury"] = new Palette {
+            wall = new[] { "AR_WeaponRack", "AR_ArmourStand", "AR_RoundShields", "GA_SpearStand", "CY_Crates" },
+            corner = new[] { "AR_ArmourStand", "CY_Crates" }, island = new[] { "AR_TargetDummy", "AR_WeaponRack" }, decor = new[] { "GH_WallShields" }, decorEvery = 5f, density = 0.85f },
+        ["Dungeon"] = new Palette {
+            wall = new[] { "DU_StrawBed", "DU_Bones", "KI_Bucket", "CY_Barrels", "CY_Crates" },
+            corner = new[] { "DU_Bones", "CY_Barrels" }, island = new[] { "CY_Barrels", "DU_StrawBed" }, scatter = new[] { "DU_Bones" }, density = 0.7f },
+        ["Chapel"] = new Palette {
+            wall = new[] { "CH_Statue", "LI_CandleStand", "GH_Candelabra", "CY_FlowerPots", "CH_Lectern" },
+            corner = new[] { "CY_FlowerPots", "CH_Statue" }, decor = new[] { "GH_Banners", "GH_Tapestry" }, decorEvery = 5f, rug = "Arch_Carpet_Runner", rugs = 1, density = 0.6f },
+        ["Stables"] = new Palette {
+            wall = new[] { "ST_HayRack", "ST_Saddle", "CY_Haystack", "KI_Bucket", "CY_WaterTrough", "CY_Barrels", "CY_Crates", "KI_Broom" },
+            corner = new[] { "CY_Haystack", "CY_Barrels" }, island = new[] { "CY_HayCart", "CY_Haystack" }, density = 0.85f },
+        ["Watchtower"] = new Palette {
+            wall = new[] { "CY_Crates", "CY_Barrels", "GA_SpearStand", "WT_Spyglass" }, corner = new[] { "CY_Barrels" }, density = 0.7f },
+    };
+
+    static readonly Palette CorridorPalette = new Palette {
+        wall = new[] { "CY_Crates", "CY_Barrels", "KI_Bucket", "KI_Broom", "LI_BookPiles", "KI_FlourSacks", "CY_FlowerPots" },
+        decor = new[] { "GH_Banners", "GH_WallShields" }, decorEvery = 7f, density = 0.3f, maxDepth = 0.9f };
+
+    static void DressRooms(Transform castle)
+    {
+        var state = Random.state;
+        Random.InitState(20261203);
+        var root = new GameObject("Dressing").transform; root.SetParent(castle);
+
+        // --- what must stay free
+        var blocked = new List<Rect>();                         // XZ footprints of props already there
+        foreach (var r in castle.GetComponentsInChildren<Renderer>(true))
+        {
+            var top = r.transform; while (top.parent && top.parent != castle) top = top.parent;
+            if (top == r.transform || !(top.name.EndsWith(" Props") || top.name == "Secret Passages" || top.name.StartsWith("Station "))) continue;
+            if (r.name.Contains("_LOD1") || r.name.Contains("_LOD2") || r.name == "Chore Marker") continue;
+            var b = r.bounds;
+            if (b.min.y > 2.2f) continue;                       // chandeliers, hanging banners
+            blocked.Add(Rect.MinMaxRect(b.min.x, b.min.z, b.max.x, b.max.z));
+        }
+        var keepClear = new List<(Vector2 p, float r)>();
+        foreach (var st in castle.GetComponentsInChildren<TaskStation>(true))
+        {
+            keepClear.Add((XZ(st.transform.position), 1.2f)); keepClear.Add((XZ(st.StandPosition), 1.5f));
+        }
+        foreach (var sp in castle.GetComponentsInChildren<SecretPassage>(true))
+            if (sp.exitPoint) keepClear.Add((XZ(sp.exitPoint.position), 1.6f));
+        foreach (var sc in castle.GetComponentsInChildren<TorchSconce>(true)) keepClear.Add((XZ(sc.transform.position), 0.7f));
+
+        bool Free(Rect fp, float pad)
+        {
+            var e = Rect.MinMaxRect(fp.xMin - pad, fp.yMin - pad, fp.xMax + pad, fp.yMax + pad);
+            foreach (var b in blocked) if (b.Overlaps(e)) return false;
+            foreach (var (p, r) in keepClear)
+            {
+                float dx = Mathf.Max(e.xMin - p.x, 0, p.x - e.xMax), dz = Mathf.Max(e.yMin - p.y, 0, p.y - e.yMax);
+                if (dx * dx + dz * dz < r * r) return false;
+            }
+            return true;
+        }
+
+        int placed = 0, decor = 0, islands = 0, scatter = 0;
+        for (int reg = 0; reg < regions.Count; reg++)
+        {
+            var region = regions[reg];
+            bool isRoom = roomRects.ContainsKey(region.name);
+            var pal = isRoom ? (Palettes.TryGetValue(region.name, out var p) ? p : null) : CorridorPalette;
+            if (pal == null || region.name.Contains("Secret") || region.name == "Wall-walk" || region.name.Contains("Moat")) continue;
+            var group = new GameObject(region.name + " Dressing").transform; group.SetParent(root);
+            var runs = kitRuns.Where(k => k.reg == reg).ToList();
+            // corridors narrower than 3.4 m stay bare
+            if (!isRoom)
+            {
+                var fr = floorRects.Where(f => f.reg == reg).Select(f => f.r).ToList();
+                if (fr.Count == 0 || fr.Max(f => Mathf.Min(f.width, f.height)) < 3.4f) continue;
+            }
+            // walking lanes: doorway gaps → room centre
+            var lanes = new List<(Vector2 a, Vector2 b)>();
+            if (isRoom)
+            {
+                var rr = roomRects[region.name];
+                foreach (var door in Doorways(runs, rr)) lanes.Add((door, rr.center));
+                foreach (var st in castle.GetComponentsInChildren<TaskStation>(true))
+                    if (rr.Contains(XZ(st.StandPosition))) lanes.Add((XZ(st.StandPosition), rr.center));
+            }
+            bool OffLane(Rect fp, float w)
+            {
+                foreach (var (a, b) in lanes)
+                    if (SegRectDist(a, b, fp) < w) return false;
+                return true;
+            }
+
+            foreach (var run in runs)
+            {
+                var dir = run.alongX ? Vector2.right : Vector2.up;
+                var into = XZ(run.toFloor).normalized;
+                float yaw = Mathf.Atan2(-into.x, -into.y) * Mathf.Rad2Deg;
+                float len = run.b - run.a;
+                bool cornerA = IsCorner(runs, run, run.a), cornerB = IsCorner(runs, run, run.b);
+                // corners
+                if (pal.corner.Length > 0)
+                    foreach (var (atA, isC) in new[] { (true, cornerA), (false, cornerB) })
+                    {
+                        if (!isC || !run.alongX) continue;          // each corner once (from the X runs)
+                        string cn = pal.corner[Random.Range(0, pal.corner.Length)];
+                        float s = atA ? run.a + 0.15f + PrefabWidth(cn) / 2f : run.b - 0.15f - PrefabWidth(cn) / 2f;
+                        if (TryPlace(cn, group, Pt(run, s), yaw + Random.Range(-25f, 25f), run, pal.maxDepth + 1.2f, 0.1f)) placed++;
+                    }
+                // frontage
+                float t = run.a + (cornerA ? 2.0f : 1.4f), end = run.b - (cornerB ? 2.0f : 1.4f);
+                while (t < end && pal.wall.Length > 0)
+                {
+                    if (Random.value > pal.density) { t += Random.Range(1.0f, 2.2f); continue; }
+                    string name = pal.wall[Random.Range(0, pal.wall.Length)];
+                    float w = PrefabWidth(name);
+                    float s = t + w / 2;
+                    if (s + w / 2 > end) break;
+                    if (TryPlace(name, group, Pt(run, s), yaw, run, pal.maxDepth, 0.12f)) { placed++; t = s + w / 2 + Random.Range(0.25f, 0.9f); }
+                    else t += 0.5f;
+                }
+                // wall decor (hung on the wall line, above head height: ignores the floor props)
+                if (pal.decor.Length > 0 && pal.decorEvery > 0 && len > 3f)
+                    for (float d = run.a + pal.decorEvery * 0.5f; d < run.b - 1.2f; d += pal.decorEvery)
+                    {
+                        var at = Pt(run, d);
+                        if (keepClear.Any(k => (k.p - at).sqrMagnitude < 1.4f * 1.4f)) continue;
+                        var go = Place(pal.decor[Random.Range(0, pal.decor.Length)], group, at.x - into.x * 0.05f, at.y - into.y * 0.05f, yaw);
+                        if (go) { decor++; keepClear.Add((at, 1.0f)); }
+                    }
+            }
+
+            // islands in big rooms + rugs
+            if (isRoom)
+            {
+                var rr = roomRects[region.name];
+                // islands: furniture clusters in the open floor so the camera never shows an empty room
+                int want = pal.island.Length == 0 ? 0 : Mathf.Clamp(Mathf.FloorToInt(rr.width * rr.height / 80f), 1, 12);
+                for (int i = 0, tries = 0; i < want && tries < 160; tries++)
+                {
+                    var c = new Vector2(Random.Range(rr.xMin + 3.2f, rr.xMax - 3.2f), Random.Range(rr.yMin + 3.2f, rr.yMax - 3.2f));
+                    string name = pal.island[Random.Range(0, pal.island.Length)];
+                    var go = Place(name, group, c.x, c.y, Random.Range(0, 4) * 90f + Random.Range(-15f, 15f));
+                    if (!go) break;
+                    var fp = Footprint(go);
+                    if (!(Free(fp, 0.9f) && OffLane(fp, 1.6f))) { Object.DestroyImmediate(go); continue; }
+                    blocked.Add(fp); i++; islands++;
+                    // 1-3 smaller satellites hugging the island (crates by a cart, piles by a desk, bushes by a tree)
+                    int sat = Random.Range(1, 4);
+                    for (int k2 = 0, t2 = 0; k2 < sat && t2 < 10 && pal.wall.Length > 0; t2++)
+                    {
+                        string sn = pal.wall[Random.Range(0, pal.wall.Length)];
+                        if (PrefabDepth(sn) > 1.2f || PrefabWidth(sn) > 1.8f || TallProp(sn)) continue;
+                        float ang = Random.Range(0f, Mathf.PI * 2f), rad = Mathf.Max(fp.width, fp.height) * 0.5f + PrefabWidth(sn) * 0.5f + 0.15f;
+                        var sp = fp.center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * rad;
+                        var sg = Place(sn, group, sp.x, sp.y, Random.Range(0f, 360f));
+                        if (!sg) break;
+                        var sfp = Footprint(sg);
+                        if (rr.Contains(sfp.min) && rr.Contains(sfp.max) && Free(sfp, 0.1f) && OffLane(sfp, 1.4f)) { blocked.Add(sfp); k2++; islands++; }
+                        else Object.DestroyImmediate(sg);
+                    }
+                }
+                for (int i = 0, tries = 0; pal.rug != null && i < pal.rugs && tries < 40; tries++)
+                {
+                    var c = rr.center + new Vector2(Random.Range(-rr.width * 0.2f, rr.width * 0.2f), Random.Range(-rr.height * 0.2f, rr.height * 0.2f));
+                    var go = Place(pal.rug, group, c.x, c.y, rr.width > rr.height ? 90f : 0f, 0.005f);
+                    if (!go) break;
+                    foreach (var col in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+                    var fp = Footprint(go);
+                    if (Free(fp, 0.2f)) i++; else Object.DestroyImmediate(go);
+                }
+                // small ground detail (no colliders): grass tufts / pebbles outdoors
+                if (pal.scatter.Length > 0)
+                {
+                    int n = Mathf.RoundToInt(rr.width * rr.height / (region.name == "Courtyard" || region.name == "Herb Garden" ? 22f : 40f));
+                    for (int i = 0; i < n; i++)
+                    {
+                        var c = new Vector2(Random.Range(rr.xMin + 0.8f, rr.xMax - 0.8f), Random.Range(rr.yMin + 0.8f, rr.yMax - 0.8f));
+                        var go = Place(pal.scatter[Random.Range(0, pal.scatter.Length)], group, c.x, c.y, Random.Range(0f, 360f), 0f, Random.Range(0.7f, 1.15f));
+                        if (!go) continue;
+                        foreach (var col in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+                        if (!Free(Footprint(go), 0.1f)) Object.DestroyImmediate(go); else scatter++;
+                    }
+                }
+            }
+        }
+        Random.state = state;
+        Debug.Log($"[Build] dressing: {placed} wall/corner props, {decor} wall decor, {islands} islands, {scatter} ground details");
+
+        bool TryPlace(string name, Transform parent, Vector2 wallPt, float yaw, KitRun run, float maxDepth, float pad)
+        {
+            var into = XZ(run.toFloor).normalized;
+            // push the prop off the wall by half its depth (+5 cm)
+            float depth = PrefabDepth(name);
+            if (depth > maxDepth) return false;
+            var pos = wallPt + into * (0.12f + depth / 2f);
+            var go = Place(name, parent, pos.x, pos.y, yaw + Random.Range(-6f, 6f));
+            if (!go) return false;
+            var fp = Footprint(go);
+            if (!Free(fp, pad)) { Object.DestroyImmediate(go); return false; }
+            blocked.Add(fp);
+            return true;
+        }
+    }
+
+    /// <summary>Wall-only pieces that look wrong free-standing at a random angle.</summary>
+    static bool TallProp(string n) => new[] { "Bookshelf", "Shelves", "Rack", "Stand", "Statue", "Armour", "Suit", "Line", "Trellis", "Fence", "Hedge", "Board" }.Any(n.Contains);
+
+    static Vector2 XZ(Vector3 v) => new Vector2(v.x, v.z);
+    static Vector2 Pt(KitRun r, float s) => r.alongX ? new Vector2(s, r.c) : new Vector2(r.c, s);
+
+    static bool IsCorner(List<KitRun> runs, KitRun run, float s)
+    {
+        var p = Pt(run, s);
+        foreach (var o in runs)
+        {
+            if (o.alongX == run.alongX) continue;
+            var a = Pt(o, o.a); var b = Pt(o, o.b);
+            if ((p - a).sqrMagnitude < 0.1f || (p - b).sqrMagnitude < 0.1f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Doorway centres of a room: gaps in its wall runs along the room rectangle's edges.</summary>
+    static IEnumerable<Vector2> Doorways(List<KitRun> runs, Rect rr)
+    {
+        var edges = new[] { (true, rr.yMin, rr.xMin, rr.xMax), (true, rr.yMax, rr.xMin, rr.xMax), (false, rr.xMin, rr.yMin, rr.yMax), (false, rr.xMax, rr.yMin, rr.yMax) };
+        foreach (var (alongX, c, a, b) in edges)
+        {
+            float gapStart = float.NaN;
+            for (float s = a + 0.25f; s <= b; s += 0.5f)
+            {
+                bool wall = s >= b - 0.01f || runs.Any(k => k.alongX == alongX && Mathf.Abs(k.c - c) < 0.3f && s >= k.a - 0.01f && s <= k.b + 0.01f);
+                if (!wall && float.IsNaN(gapStart)) gapStart = s;
+                if (wall && !float.IsNaN(gapStart))
+                {
+                    float mid = (gapStart + s) / 2f;
+                    yield return alongX ? new Vector2(mid, c) : new Vector2(c, mid);
+                    gapStart = float.NaN;
+                }
+            }
+        }
+    }
+
+    static float SegRectDist(Vector2 a, Vector2 b, Rect r)
+    {
+        float best = float.MaxValue;
+        for (int i = 0; i <= 16; i++)
+        {
+            var p = Vector2.Lerp(a, b, i / 16f);
+            float dx = Mathf.Max(r.xMin - p.x, 0, p.x - r.xMax), dz = Mathf.Max(r.yMin - p.y, 0, p.y - r.yMax);
+            best = Mathf.Min(best, Mathf.Sqrt(dx * dx + dz * dz));
+        }
+        return best;
+    }
+
+    static Rect Footprint(GameObject go)
+    {
+        bool any = false; var b = new Bounds();
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            if (r.name.Contains("_LOD1") || r.name.Contains("_LOD2")) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) b = new Bounds(go.transform.position, Vector3.one * 0.3f);
+        return Rect.MinMaxRect(b.min.x, b.min.z, b.max.x, b.max.z);
+    }
+
+    static readonly Dictionary<string, Vector2> prefabSize = new Dictionary<string, Vector2>();
+    /// <summary>Unrotated prefab footprint (x = width along the wall, y = depth).</summary>
+    static Vector2 PrefabSize(string name)
+    {
+        if (prefabSize.TryGetValue(name, out var s)) return s;
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(PropPrefab(name));
+        go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        var fp = Footprint(go);
+        Object.DestroyImmediate(go);
+        return prefabSize[name] = new Vector2(fp.width, fp.height);
+    }
+    static float PrefabWidth(string name) => PrefabSize(name).x;
+    static float PrefabDepth(string name) => PrefabSize(name).y;
+
+
+    // ---------------- Water (lush-stylized pass) ----------------
+    const string WaterDir = "Assets/Textures/Water";
+
+    static Material WaterMaterial(string name, float rippleScale, float waveAmp, float waveLen, float foam, Texture2D shore, Vector4 shoreRect)
+    {
+        string mp = $"Assets/Materials/Props/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+        if (!m) { m = new Material(Shader.Find("TITC/ToonWater")); AssetDatabase.CreateAsset(m, mp); }
+        var rp = $"{WaterDir}/Water_Ripples.png";
+        var ti = (TextureImporter)AssetImporter.GetAtPath(rp);
+        if (ti.sRGBTexture || ti.wrapMode != TextureWrapMode.Repeat)
+        {
+            ti.sRGBTexture = false; ti.wrapMode = TextureWrapMode.Repeat; ti.mipmapEnabled = true; ti.maxTextureSize = 512;
+            ti.alphaSource = TextureImporterAlphaSource.None;
+            foreach (var plat in new[] { "Android", "iPhone" })
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = plat, overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
+            ti.SaveAndReimport();
+        }
+        m.SetTexture("_RippleTex", AssetDatabase.LoadAssetAtPath<Texture2D>(rp));
+        m.SetTexture("_ShoreTex", shore);
+        m.SetVector("_ShoreRect", shoreRect);
+        m.SetFloat("_RippleScale", rippleScale);
+        m.SetFloat("_WaveAmp", waveAmp);
+        m.SetFloat("_WaveLen", waveLen);
+        m.SetFloat("_FoamWidth", foam);
+        m.enableInstancing = true;
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    /// <summary>Distance (m) from every layout-grid cell to the nearest castle cell (0 inside the castle).</summary>
+    static float[,] CastleDistance()
+    {
+        var dist = new float[NX, NZ];
+        var q = new Queue<(int, int)>();
+        for (int i = 0; i < NX; i++)
+            for (int j = 0; j < NZ; j++)
+            {
+                if (grid[i, j] > 0) { dist[i, j] = 0; q.Enqueue((i, j)); }
+                else dist[i, j] = float.MaxValue;
+            }
+        while (q.Count > 0)
+        {
+            var (i, j) = q.Dequeue();
+            for (int di = -1; di <= 1; di++)
+                for (int dj = -1; dj <= 1; dj++)
+                {
+                    if (di == 0 && dj == 0) continue;
+                    int a = i + di, b = j + dj;
+                    if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
+                    float nd = dist[i, j] + (di != 0 && dj != 0 ? 1.4142f : 1f) * Cell;
+                    if (nd < dist[a, b] - 0.001f) { dist[a, b] = nd; q.Enqueue((a, b)); }
+                }
+        }
+        return dist;
+    }
+
+    /// <summary>Shore map over the layout grid: 1 at the castle walls, fading to 0 at <paramref name="reach"/> m.</summary>
+    static Texture2D BakeShoreMap(float[,] dist, float reach)
+    {
+        var tex = new Texture2D(NX, NZ, TextureFormat.R8, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "MoatShore" };
+        var px = new Color32[NX * NZ];
+        for (int j = 0; j < NZ; j++)
+            for (int i = 0; i < NX; i++)
+            {
+                float v = Mathf.Clamp01(1f - dist[i, j] / reach);
+                px[j * NX + i] = new Color32((byte)(v * v * 255f), 0, 0, 255);
+            }
+        tex.SetPixels32(px); tex.Apply(false, false);
+        string path = $"{WaterDir}/MoatShore.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(tex, path);
+        return tex;
+    }
+
+    static float DistAt(float[,] dist, float x, float z)
+    {
+        int i = Mathf.FloorToInt((x - MinX) / Cell), j = Mathf.FloorToInt((z - MinZ) / Cell);
+        if (i < 0 || j < 0 || i >= NX || j >= NZ) return 99f;
+        return dist[i, j];
+    }
+
+    static void BuildWater(Transform castle)
+    {
+        var root = new GameObject("Water").transform;
+        const float reach = 6f;
+        var dist = CastleDistance();
+        var shore = BakeShoreMap(dist, reach);
+        var rect = new Vector4(MinX, MinZ, 1f / (NX * Cell), 1f / (NZ * Cell));
+        var moatMat = WaterMaterial("M_Water_Moat", 7f, 0.07f, 6f, 0.32f, shore, rect);
+        var pondMat = WaterMaterial("M_Water_Pond", 3f, 0.012f, 2.5f, 0.4f, null, Vector4.zero);
+
+        // far water: the old big plane, a little lower (waves are invisible at that size)
+        var far = Prim(root, "Moat", PrimitiveType.Cube, new Vector3(10, WaterY - 0.18f, -8), new Vector3(700, 0.1f, 700), moatMat, collider: false);
+        far.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+        // near water: 2.5 m grid chunks, only where water can be seen (outside the castle footprint)
+        const float step = 2.5f, margin = 34f, chunk = 25f;
+        float x0 = MinX - margin, z0 = MinZ - margin, x1 = MinX + NX * Cell + margin, z1 = MinZ + NZ * Cell + margin;
+        int chunks = 0, tris = 0;
+        for (float cx = x0; cx < x1; cx += chunk)
+            for (float cz = z0; cz < z1; cz += chunk)
+            {
+                var v = new List<Vector3>(); var col = new List<Color>(); var t = new List<int>();
+                var index = new Dictionary<(int, int), int>();
+                int Vert(int a, int b)
+                {
+                    if (index.TryGetValue((a, b), out var id)) return id;
+                    float x = cx + a * step, z = cz + b * step;
+                    id = v.Count; v.Add(new Vector3(x, WaterY, z));
+                    col.Add(new Color(Mathf.Clamp01(1f - DistAt(dist, x, z) / 3f), 0, 0, 1)); index[(a, b)] = id;
+                    return id;
+                }
+                int n = Mathf.RoundToInt(chunk / step);
+                for (int a = 0; a < n; a++)
+                    for (int b = 0; b < n; b++)
+                    {
+                        float qx = cx + (a + 0.5f) * step, qz = cz + (b + 0.5f) * step;
+                        // quads more than 2 m inside the castle footprint are hidden under the floors
+                        int gi = Mathf.FloorToInt((qx - MinX) / Cell), gj = Mathf.FloorToInt((qz - MinZ) / Cell);
+                        bool inside = true;
+                        for (int da = -5; da <= 5 && inside; da += 5)
+                            for (int db = -5; db <= 5 && inside; db += 5)
+                            {
+                                int ii = gi + da, jj = gj + db;
+                                inside = ii >= 0 && jj >= 0 && ii < NX && jj < NZ && grid[ii, jj] > 0;
+                            }
+                        if (inside) continue;
+                        int p00 = Vert(a, b), p10 = Vert(a + 1, b), p01 = Vert(a, b + 1), p11 = Vert(a + 1, b + 1);
+                        t.AddRange(new[] { p00, p01, p10, p10, p01, p11 });
+                    }
+                if (t.Count == 0) continue;
+                var mesh = new Mesh { name = $"Water_{chunks}" };
+                mesh.SetVertices(v); mesh.SetColors(col); mesh.SetTriangles(t, 0);
+                mesh.normals = Enumerable.Repeat(Vector3.up, v.Count).ToArray();
+                mesh.RecalculateBounds();
+                mesh.bounds = new Bounds(mesh.bounds.center, mesh.bounds.size + new Vector3(0, 0.6f, 0));
+                AssetDatabase.CreateAsset(mesh, $"{CombinedDir}/{combinedCount++:D3}_Water_{chunks}.asset");
+                var go = new GameObject($"Moat Water {chunks}");
+                go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = moatMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                chunks++; tris += t.Count / 3;
+            }
+
+        // pond + well surfaces (ellipse discs, foam at the rim)
+        WaterDisc(root, "Pond Water", new Vector3(88f, 0.212f, 3f), 2.78f, 2.05f, pondMat);
+        WaterDisc(root, "Well Water", new Vector3(0f, 0.935f, 0f), 0.85f, 0.85f, pondMat);
+        root.SetParent(castle);
+        foreach (var r in root.GetComponentsInChildren<Renderer>()) GameObjectUtility.SetStaticEditorFlags(r.gameObject, 0);
+        Debug.Log($"[Build] water: {chunks} moat chunks, {tris} tris, shore map {NX}x{NZ}");
+    }
+
+    static void WaterDisc(Transform parent, string name, Vector3 c, float rx, float rz, Material m)
+    {
+        const int rings = 7, segs = 32;
+        var v = new List<Vector3> { Vector3.zero }; var col = new List<Color> { new Color(0, 0, 0, 1) }; var t = new List<int>();
+        for (int r = 1; r <= rings; r++)
+        {
+            float k = r / (float)rings;
+            for (int s = 0; s < segs; s++)
+            {
+                float a = s * Mathf.PI * 2f / segs;
+                v.Add(new Vector3(Mathf.Cos(a) * rx * k, 0, Mathf.Sin(a) * rz * k));
+                col.Add(new Color(Mathf.Pow(k, 2.2f), 0, 0, 1));
+            }
+        }
+        for (int s = 0; s < segs; s++) t.AddRange(new[] { 0, 1 + (s + 1) % segs, 1 + s });
+        for (int r = 1; r < rings; r++)
+            for (int s = 0; s < segs; s++)
+            {
+                int a = 1 + (r - 1) * segs + s, b = 1 + (r - 1) * segs + (s + 1) % segs, cc = a + segs, d = b + segs;
+                t.AddRange(new[] { a, b, cc, b, d, cc });
+            }
+        var mesh = new Mesh { name = name };
+        mesh.SetVertices(v); mesh.SetColors(col); mesh.SetTriangles(t, 0);
+        mesh.normals = Enumerable.Repeat(Vector3.up, v.Count).ToArray();
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, $"{CombinedDir}/{combinedCount++:D3}_{name.Replace(' ', '_')}.asset");
+        var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.position = c;
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = m; mr.shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+
+    // ---------------- Grass (lush-stylized pass) ----------------
+    // Individual blades (5 verts / 3 tris) baked into world-space 8 m chunk meshes, drawn with TITC/ToonGrass.
+    // Herb Garden: everywhere; Courtyard: bands along the walls + patches around trees. Blades skip anything solid
+    // (a down-ray that hits a collider above the floor). No colliders, probe-lit, not static (not lightmapped).
+
+    static void BuildGrass(Transform castle)
+    {
+        Physics.SyncTransforms();
+        var root = new GameObject("Grass").transform; root.SetParent(castle);
+        root.gameObject.AddComponent<GrassInteraction>();
+        var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Props/M_Grass.mat");
+        if (!mat) { mat = new Material(Shader.Find("TITC/ToonGrass")); AssetDatabase.CreateAsset(mat, "Assets/Materials/Props/M_Grass.mat"); }
+        var rnd = new System.Random(4242);
+        float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+
+        var spots = new List<Vector3>();
+        void Area(Rect r, float perM2, System.Func<Vector2, bool> keep)
+        {
+            int n = Mathf.RoundToInt(r.width * r.height * perM2);
+            for (int i = 0; i < n; i++)
+            {
+                var p = new Vector2(R(r.xMin, r.xMax), R(r.yMin, r.yMax));
+                if (keep != null && !keep(p)) continue;
+                if (Physics.Raycast(new Vector3(p.x, 3f, p.y), Vector3.down, out var hit, 4f, ~(1 << MaskLayer), QueryTriggerInteraction.Ignore) && hit.point.y > 0.06f) continue;
+                spots.Add(new Vector3(p.x, 0f, p.y));
+            }
+        }
+        // Herb Garden: the whole lawn (0.2 m in from the walls)
+        if (roomRects.TryGetValue("Herb Garden", out var hg))
+            Area(Rect.MinMaxRect(hg.xMin + 0.2f, hg.yMin + 0.2f, hg.xMax - 0.2f, hg.yMax - 0.2f), 24f, null);
+        // Courtyard: 1.6 m bands along its walls + patches under the trees
+        if (roomRects.TryGetValue("Courtyard", out var cy))
+        {
+            var trees = castle.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("LT_Tree") && cy.Contains(XZ(t.position))).Select(t => XZ(t.position)).ToList();
+            Area(cy, 20f, p =>
+            {
+                float edge = Mathf.Min(Mathf.Min(p.x - cy.xMin, cy.xMax - p.x), Mathf.Min(p.y - cy.yMin, cy.yMax - p.y));
+                float jag = 0.45f * Mathf.Sin(p.x * 1.3f) * Mathf.Cos(p.y * 1.1f);
+                if (edge < 1.6f + jag) return true;
+                foreach (var t in trees) if ((t - p).sqrMagnitude < (2.1f + jag) * (2.1f + jag)) return true;
+                return false;
+            });
+        }
+
+        // chunk + mesh
+        int blades = 0, chunks = 0;
+        foreach (var grp in spots.GroupBy(s => (Mathf.FloorToInt(s.x / 8f), Mathf.FloorToInt(s.z / 8f))))
+        {
+            var v = new List<Vector3>(); var col = new List<Color>(); var t = new List<int>();
+            foreach (var p in grp)
+            {
+                float a = R(0, Mathf.PI * 2), w = R(0.05f, 0.085f), h = R(0.2f, 0.42f), rand = R(0f, 1f);
+                var side = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var lean = new Vector3(R(-1, 1), 0, R(-1, 1)).normalized * R(0.03f, 0.14f);
+                int b = v.Count;
+                v.Add(p - side * w * 0.5f); v.Add(p + side * w * 0.5f);
+                v.Add(p - side * w * 0.32f + Vector3.up * h * 0.55f + lean * 0.35f);
+                v.Add(p + side * w * 0.32f + Vector3.up * h * 0.55f + lean * 0.35f);
+                v.Add(p + Vector3.up * h + lean);
+                col.Add(new Color(0, rand, 0, 1)); col.Add(new Color(0, rand, 0, 1));
+                col.Add(new Color(0.55f, rand, 0, 1)); col.Add(new Color(0.55f, rand, 0, 1));
+                col.Add(new Color(1, rand, 0, 1));
+                t.AddRange(new[] { b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4 });
+                blades++;
+            }
+            var mesh = new Mesh { name = $"Grass_{chunks}", indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(v); mesh.SetColors(col); mesh.SetTriangles(t, 0);
+            mesh.SetUVs(0, v.Select(p => new Vector2(p.x, p.z)).ToList());   // the light baker rejects meshes without UVs
+            mesh.normals = Enumerable.Repeat(Vector3.up, v.Count).ToArray();
+            mesh.RecalculateBounds();
+            mesh.bounds = new Bounds(mesh.bounds.center, mesh.bounds.size + new Vector3(0.6f, 0.3f, 0.6f));
+            AssetDatabase.CreateAsset(mesh, $"{CombinedDir}/{combinedCount++:D3}_Grass_{chunks}.asset");
+            var go = new GameObject($"Grass {chunks}");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.lightProbeUsage = LightProbeUsage.Off;            // uniform SH ambient for the whole field
+            chunks++;
+        }
+        foreach (var r in root.GetComponentsInChildren<Renderer>()) GameObjectUtility.SetStaticEditorFlags(r.gameObject, 0);
+        Debug.Log($"[Build] grass: {blades} blades in {chunks} chunks ({blades * 3} tris total)");
+    }
+
+
     // ---------------- Secret passages ----------------
 
     static void BuildSecretPassages(Transform castle)
@@ -1342,7 +2018,7 @@ public static class BuildCastle
         vcam.Follow = target; vcam.LookAt = target; vcam.Priority = 10;
         var lens = vcam.Lens; lens.FieldOfView = 48f; lens.FarClipPlane = 400f; vcam.Lens = lens;
         var follow = vcamGo.AddComponent<CinemachineFollow>();
-        follow.FollowOffset = new Vector3(0, 5.8f, -6.8f);   // ~40° pitch, closer for the 1.1 m knight
+        follow.FollowOffset = new Vector3(0, 5.6f, -4.4f);   // ~52° pitch, 7.1 m: tighter, more top-down (Among Us feel)
         var ts = follow.TrackerSettings; ts.BindingMode = BindingMode.WorldSpace; ts.PositionDamping = new Vector3(0.3f, 0.3f, 0.3f);
         follow.TrackerSettings = ts;
         vcamGo.AddComponent<CinemachineRotationComposer>().Damping = Vector2.zero;

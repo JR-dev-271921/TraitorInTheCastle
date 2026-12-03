@@ -19,7 +19,9 @@ public static class QualityTier
 
     public static float CritterDensity => Current == GraphicsTier.Low ? 0.5f : 1f;
     public static float ParticleScale => Current == GraphicsTier.Low ? 0.4f : Current == GraphicsTier.Medium ? 0.75f : 1f;
-    public static int TargetFps => Current == GraphicsTier.Low ? 30 : 60;
+    /// <summary>Share of grass blades drawn (TITC/ToonGrass culls the rest in the vertex shader).</summary>
+    public static float GrassDensity => Current == GraphicsTier.Low ? 0.4f : Current == GraphicsTier.Medium ? 0.75f : 1f;
+    public static int TargetFps =>Current == GraphicsTier.Low ? 30 : 60;
 
     public static GraphicsTier AutoPick()
     {
@@ -62,6 +64,7 @@ public static class QualityTier
             if (names[i] == want) { QualitySettings.SetQualityLevel(i, true); break; }
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = TargetFps;
+        Shader.SetGlobalFloat("_GrassDensity", GrassDensity);
         ApplyOutlines();
     }
 
@@ -77,7 +80,8 @@ public static class QualityTier
             foreach (var m in r.sharedMaterials)
                 if (m && m.shader && m.shader.name == ToonShader) toonMats.Add(m);
         toonMats.RemoveWhere(m => !m);
-        foreach (var m in toonMats) m.SetShaderPassEnabled(OutlinePass, on);
+        // zero-width materials (floors, carpets) never draw the hull: it would be a wasted draw call per renderer
+        foreach (var m in toonMats) m.SetShaderPassEnabled(OutlinePass, on && m.GetFloat("_OutlineWidth") > 0.01f);
     }
 
     /// <summary>Thin out particle systems on lower tiers (call after a scene's effects exist).</summary>

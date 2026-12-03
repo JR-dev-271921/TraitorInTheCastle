@@ -29,6 +29,26 @@ public static class QualitySetup
         mso.FindProperty("m_ShadowDistance").floatValue = 25f;
         mso.FindProperty("m_SoftShadowsSupported").boolValue = false;
         mso.ApplyModifiedPropertiesWithoutUndo();
+        // High: the follow camera sits 7 m from the knight, so 22 m / 1 cascade (2048) covers the view
+        // (50 m / 4 cascades drew every dressed prop up to 4x into the shadow map)
+        var pso = new SerializedObject(pc);
+        pso.FindProperty("m_ShadowDistance").floatValue = 22f;
+        pso.FindProperty("m_ShadowCascadeCount").intValue = 1;
+        // nothing samples the camera depth / opaque textures (ToonWater bakes its shore map): skip the extra passes
+        pso.FindProperty("m_RequireDepthTexture").boolValue = false;
+        pso.FindProperty("m_RequireOpaqueTexture").boolValue = false;
+        // torch / hearth point-light shadows render 6 cube faces each: the baked Night lightmaps already have them
+        pso.FindProperty("m_AdditionalLightShadowsSupported").boolValue = false;
+        pso.ApplyModifiedPropertiesWithoutUndo();
+        // SSAO needs a depth-normals prepass (every object drawn twice) and fights the flat toon shading: off
+        var pcRenderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
+        if (pcRenderer)
+        {
+            foreach (var f in pcRenderer.rendererFeatures)
+                if (f && f.GetType().Name.Contains("ScreenSpaceAmbientOcclusion")) { f.SetActive(false); EditorUtility.SetDirty(f); }
+            EditorUtility.SetDirty(pcRenderer);
+        }
+        pso.ApplyModifiedPropertiesWithoutUndo();
 
         var qs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
         var arr = qs.FindProperty("m_QualitySettings");

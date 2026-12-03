@@ -207,3 +207,33 @@ clips in the `SoundSet` assets (`Assets/Ceremony/Sounds`) keeping the keys:
   assets (`Low_RPAsset`: no realtime shadows, render scale 0.7, 2 per-object lights; Medium: hard shadows 25 m, scale
   0.8; High: soft shadows, scale 1), LOD bias 0.55 / 1.0 / 1.6, half-res textures on Low, half the critters on Low,
   30 fps on Low, 60 fps on Medium/High. Auto-picked from device RAM on first launch; Home → Settings → Graphics.
+
+## Art pass 2 (feedback: outdoor floors, density, live map)
+- **Seamless floors.** Every floor is now one world-space-UV mesh per region with a tileable painted texture
+  (`Assets/Textures/Ground/Ground_*.png`, made by `Art/Props/ground_textures.py` with Blender's bundled Python):
+  Cobble (Courtyard, Gatehouse, Gate Passage, 3 m repeat), Grass (Herb Garden, 4 m), Dirt (Stables, 2.5 m),
+  Planks (Library, 4 m), Terracotta (Kitchen, 3 m), Flagstone (everything else, 4 m; Dungeon uses a darker tint).
+  No more 2 m tile seams. Materials `M_Ground_*` (ToonProp, no outline pass).
+- **Dressing pass** (`BuildCastle.DressRooms`): after the hand-placed props it fills wall frontage (room palettes,
+  facing into the room), corners, wall decor (banners / shields / tapestries), furniture islands with satellites in
+  the open floor, rugs, and small ground detail. Keeps doorways, stations + stand points, passage exits, torches
+  and the doorway-to-centre walking lanes clear; fixed seed, so rebuilds are identical. Palettes live in `Palettes`.
+- **Camera** follow offset (0, 5.6, -4.4): ~52° pitch, 7.1 m — tighter and more top-down.
+- **Live map** (`Assets/Scripts/UI/MiniMap.cs`): HUD top-right schematic of all `Room` areas, current room
+  highlighted, your dot, markers on your unfinished chores; other knights are never shown. Tap = big labelled map.
+  The role badge moved under the chores list.
+
+## Lush-stylized pass (trees, grass, water)
+- **Water** `TITC/ToonWater` (Assets/Shaders): vertex waves, two scrolling ripple layers (`Assets/Textures/Water/Water_Ripples.png`,
+  from `Art/Props/water_textures.py`), shallow→deep colour + lapping foam from a *shore map* baked from the castle layout
+  (`MoatShore.asset`, no depth texture needed on any tier), toon sun/moon glint. Moat = culled 25 m chunks around the castle +
+  the far plane; pond / well = ellipse discs with rim foam (`BuildCastle.BuildWater`).
+- **Foliage** Batch 7 (`Art/Props/batch7_foliage.py` → `LT_TreeOak/TreeRound/TreePine/Bush/BushFlower/Hedge`): branching trunks,
+  leaf-clump cores + alpha-cut painted leaf cards (`Atlas_Foliage.png`), spherical canopy normals, vertex colours R sway / G height /
+  B card. `TITC/ToonFoliage`: wind sway + leaf flutter, back-light glow, probe-lit (never lightmapped). BuildCastle swaps the old
+  CY_ trees/bushes/hedges for these (`FoliageSwap`).
+- **Grass** `TITC/ToonGrass` (`BuildCastle.BuildGrass`): ~17k blades (3 tris) in 8 m chunks — whole Herb Garden, Courtyard wall
+  bands and tree patches; wind gusts, bends away from the 8 nearest knights (`GrassInteraction`), distance fade, tier density
+  (Low 40 % / Medium 75 % / High 100 %, `QualityTier.GrassDensity`).
+- **High tier** now: shadows 22 m / 1 cascade (2048), no SSAO, no point-light shadows, no depth/opaque textures (they had
+  tripled the draw calls).

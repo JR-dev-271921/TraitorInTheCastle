@@ -43,6 +43,7 @@ public class GameUI : MonoBehaviour
     TimeOfDayChoice lobbyChoice;
     readonly Dictionary<TimeOfDayChoice, CandyButton> lobbyButtons = new Dictionary<TimeOfDayChoice, CandyButton>();
     public bool UseGlowing => useGlow && useGlow.enabled;
+    public MiniMap Map { get; private set; }
     public string LastToast { get; private set; }
 
     void Awake()
@@ -138,15 +139,16 @@ public class GameUI : MonoBehaviour
         choresText = Candy.Text(list, "", 32, Color.white, TextAlignmentOptions.TopLeft, true, Candy.Fill(list, "Text", 18));
         choresText.textWrappingMode = TextWrappingModes.Normal;
 
-        // Room (top-centre) and role (top-right)
+        // Room (top-centre), live map (top-right), role badge (left, under the chores list)
         roomText = Candy.TextAt(safe, "", 60, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(900, 80), TextAlignmentOptions.Top);
-        var tr = new Vector2(1, 1);
-        var role = Candy.Rect(safe, "Role", tr, new Vector2(-30, -26), new Vector2(520, 88));
+        Map = MiniMap.Create(safe);
+        var role = Candy.Rect(safe, "Role", tl, new Vector2(30, -344), new Vector2(520, 88));
         Candy.Img(role, "Border", "RR", Candy.Navy);
         Candy.Img(role, "Glass", "RR", Candy.NavyGlass, Candy.Fill(role, "Glass", 6));
-        roleText = Candy.Text(role, "", 40, Color.white, TextAlignmentOptions.Right, true, Candy.Fill(role, "Text", 24));
+        var roleTextRt = Candy.Fill(role, "Text", 24); roleTextRt.offsetMin = new Vector2(236, 24);
+        roleText = Candy.Text(role, "", 40, Color.white, TextAlignmentOptions.Left, true, roleTextRt);
         rolePortrait = Candy.Portrait(role, Color.white, new Vector2(0, 0.5f), new Vector2(56, 6), 120).Find("Helmet").GetComponent<Image>();
-        roleHint = Candy.TextAt(safe, "", 28, tr, new Vector2(-40, -124), new Vector2(620, 80), TextAlignmentOptions.TopRight, Candy.H("e6e2ff"));
+        roleHint = Candy.TextAt(safe, "", 28, tl, new Vector2(36, -442), new Vector2(560, 80), TextAlignmentOptions.TopLeft, Candy.H("e6e2ff"));
         roleHint.textWrappingMode = TextWrappingModes.Normal;
 
         toastText = Candy.TextAt(safe, "", 46, new Vector2(0.5f, 1), new Vector2(0, -120), new Vector2(1500, 80));

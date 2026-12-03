@@ -36,6 +36,29 @@ public static class PropSetup
         return Batch(batch, mat, flat);
     }
 
+    /// <summary>Batch 7 (lush foliage): TITC/ToonFoliage material on Atlas_Foliage, probe-lit (not lightmapped).</summary>
+    public static string Foliage()
+    {
+        AssetDatabase.Refresh();
+        var p = $"{TexDir}/Atlas_Foliage.png";
+        var ti = (TextureImporter)AssetImporter.GetAtPath(p);
+        ti.sRGBTexture = true; ti.alphaSource = TextureImporterAlphaSource.FromInput; ti.alphaIsTransparency = true;
+        ti.mipmapEnabled = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.5f;
+        ti.wrapMode = TextureWrapMode.Clamp; ti.maxTextureSize = 1024; ti.isReadable = false; ti.anisoLevel = 2;
+        foreach (var plat in new[] { "Android", "iPhone" })
+            ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = plat, overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_6x6 });
+        ti.SaveAndReimport();
+        string mp = $"{MatDir}/M_Foliage.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+        var sh = Shader.Find("TITC/ToonFoliage");
+        if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, mp); }
+        m.shader = sh;
+        m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(p));
+        m.enableInstancing = true;
+        EditorUtility.SetDirty(m);
+        return Batch("Batch7_Foliage", m, m);
+    }
+
     // ------------------------------------------------------------------ material + textures
     static Material AtlasMaterial(string name, string tex, int maxSize, float outline)
     {
@@ -93,7 +116,7 @@ public static class PropSetup
             mi.importAnimation = false;
             mi.animationType = ModelImporterAnimationType.None;
             mi.importCameras = false; mi.importLights = false;
-            mi.generateSecondaryUV = true;
+            mi.generateSecondaryUV = !path.Contains("/LT_");          // foliage is probe-lit, no lightmap UVs
             mi.SaveAndReimport();
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -122,9 +145,10 @@ public static class PropSetup
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
             {
                 bool movable = Movable.Any(m => t.name.EndsWith("_" + m)) || name.Contains("Drawbridge") || name.StartsWith("LV_") || name.StartsWith("VC_");
-                GameObjectUtility.SetStaticEditorFlags(t.gameObject, movable ? 0 :
-                    StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic |
-                    StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, movable ? 0 : name.StartsWith("LT_")
+                    ? StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic          // foliage: light probes, not lightmaps
+                    : StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic |
+                      StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
             }
             if (name.StartsWith("LV_") || name.StartsWith("VC_"))
             {
@@ -183,7 +207,9 @@ public static class PropSetup
             case "Arch_Stairs_Spiral": Cap(Vector3.zero, 1.2f, 4f); return;
             case "Arch_Pillar_Stone": Cap(Vector3.zero, 0.5f, 3.9f); return;
             case "Arch_Carpet_Runner": case "Arch_Torch_Sconce": return;                 // flat / wall-mounted
-            case "CY_TreeOak": Cap(Vector3.zero, 0.35f, 3f); return;                        // trunk only: walk under the canopy
+            case "CY_TreeOak": Cap(Vector3.zero, 0.35f, 3f); return;
+            case "LT_TreeOak": case "LT_TreePine": Cap(Vector3.zero, 0.32f, 3f); return;   // trunk only: walk under the canopy
+            case "LT_TreeRound": Cap(Vector3.zero, 0.25f, 2.4f); return;                        // trunk only: walk under the canopy
             case "CY_TreePine": Cap(Vector3.zero, 0.3f, 2f); return;
             case "CY_GrassTufts": case "CY_FlowerPots": case "CY_LampPost": return;
             case "DU_Cobweb": case "DU_Bones": case "HG_Trellis": case "WT_Flagpole": case "WT_Spyglass": return;
